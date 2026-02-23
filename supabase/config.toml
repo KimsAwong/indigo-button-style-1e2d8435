@@ -3,5 +3,8 @@ project_id = "oqxdbshzaugfxlpzknpw"
 [functions.analyze-circuit]
 verify_jwt = false
 
+[functions.analyze-circuit-image]
+verify_jwt = false
+
 [functions.chat]
 verify_jwt = false
