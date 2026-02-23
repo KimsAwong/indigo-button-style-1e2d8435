@@ -14,7 +14,124 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      chat_messages: {
+        Row: {
+          content: string
+          created_at: string | null
+          id: string
+          project_id: string | null
+          role: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string | null
+          id?: string
+          project_id?: string | null
+          role: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          id?: string
+          project_id?: string | null
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_requirements: {
+        Row: {
+          ai_analysis: Json | null
+          clarification_history: Json | null
+          created_at: string | null
+          id: string
+          project_id: string
+          requirements_json: Json
+          topology_selected: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          ai_analysis?: Json | null
+          clarification_history?: Json | null
+          created_at?: string | null
+          id?: string
+          project_id: string
+          requirements_json?: Json
+          topology_selected?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          ai_analysis?: Json | null
+          clarification_history?: Json | null
+          created_at?: string | null
+          id?: string
+          project_id?: string
+          requirements_json?: Json
+          topology_selected?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_requirements_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: true
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          industry_sectors: string[] | null
+          name: string
+          risk_level: Database["public"]["Enums"]["risk_level"] | null
+          safety_acknowledgements: Json | null
+          scale_category: Database["public"]["Enums"]["scale_category"] | null
+          status: Database["public"]["Enums"]["project_status"] | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          industry_sectors?: string[] | null
+          name: string
+          risk_level?: Database["public"]["Enums"]["risk_level"] | null
+          safety_acknowledgements?: Json | null
+          scale_category?: Database["public"]["Enums"]["scale_category"] | null
+          status?: Database["public"]["Enums"]["project_status"] | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          industry_sectors?: string[] | null
+          name?: string
+          risk_level?: Database["public"]["Enums"]["risk_level"] | null
+          safety_acknowledgements?: Json | null
+          scale_category?: Database["public"]["Enums"]["scale_category"] | null
+          status?: Database["public"]["Enums"]["project_status"] | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +140,21 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      project_status:
+        | "requirements"
+        | "designing"
+        | "simulating"
+        | "pcb_layout"
+        | "manufacturing_ready"
+        | "archived"
+      risk_level: "low" | "medium" | "high" | "critical"
+      scale_category:
+        | "tiny"
+        | "small"
+        | "medium"
+        | "large"
+        | "extreme"
+        | "critical"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +281,24 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      project_status: [
+        "requirements",
+        "designing",
+        "simulating",
+        "pcb_layout",
+        "manufacturing_ready",
+        "archived",
+      ],
+      risk_level: ["low", "medium", "high", "critical"],
+      scale_category: [
+        "tiny",
+        "small",
+        "medium",
+        "large",
+        "extreme",
+        "critical",
+      ],
+    },
   },
 } as const

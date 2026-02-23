@@ -60,7 +60,7 @@ export default function Landing() {
             <Link to="/login">
               <Button variant="ghost" size="sm">Log in</Button>
             </Link>
-            <Link to="/dashboard">
+            <Link to="/login">
               <Button size="sm" className="glow-primary">Start Designing</Button>
             </Link>
           </div>
@@ -115,7 +115,7 @@ export default function Landing() {
               and get complete, manufacturable designs with step-by-step construction guides.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link to="/dashboard">
+              <Link to="/login">
                 <Button size="lg" className="text-base px-8 h-12 glow-primary">
                   Start Designing <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
@@ -280,7 +280,7 @@ export default function Landing() {
               <p className="text-muted-foreground mb-8 max-w-md mx-auto">
                 From a child's first blinking LED to a utility-scale power system. One platform, all of electronics.
               </p>
-              <Link to="/dashboard">
+              <Link to="/login">
                 <Button size="lg" className="px-10 h-12 glow-primary">
                   Start Designing <ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
