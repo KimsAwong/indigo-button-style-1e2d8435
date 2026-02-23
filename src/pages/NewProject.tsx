@@ -106,7 +106,7 @@ export default function NewProject() {
       });
 
       toast.success("Project created!");
-      navigate("/dashboard");
+      navigate(`/projects/${project.id}`);
     } catch (e: any) {
       toast.error(e.message || "Failed to create project");
     } finally {
