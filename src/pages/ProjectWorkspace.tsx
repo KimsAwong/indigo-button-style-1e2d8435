@@ -161,6 +161,23 @@ export default function ProjectWorkspace() {
     }
   };
 
+  const exportProject = () => {
+    const data = {
+      project,
+      requirements: requirements?.requirements_json,
+      ai_analysis: requirements?.ai_analysis,
+      exported_at: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${project?.name?.replace(/\s+/g, "_") || "project"}_export.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Project exported");
+  };
+
   const updateStatus = async (newStatus: string) => {
     if (!project) return;
     const { error } = await supabase
@@ -208,7 +225,7 @@ export default function ProjectWorkspace() {
           </div>
           <div className="flex-1" />
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="hidden sm:flex gap-1.5">
+            <Button variant="outline" size="sm" className="hidden sm:flex gap-1.5" onClick={exportProject}>
               <Download className="h-3.5 w-3.5" /> Export
             </Button>
             <Button variant="outline" size="sm" className="hidden sm:flex gap-1.5">
@@ -242,10 +259,10 @@ export default function ProjectWorkspace() {
               <DesignTab project={project} requirements={requirements} onStatusChange={updateStatus} />
             </TabsContent>
             <TabsContent value="simulate" className="mt-0 h-full">
-              <SimulateTab project={project} />
+              <SimulateTab project={project} requirements={requirements} />
             </TabsContent>
             <TabsContent value="pcb" className="mt-0 h-full">
-              <PcbLayoutTab project={project} />
+              <PcbLayoutTab project={project} requirements={requirements} />
             </TabsContent>
             <TabsContent value="assembly" className="mt-0 h-full">
               <AssemblyTab project={project} requirements={requirements} />
