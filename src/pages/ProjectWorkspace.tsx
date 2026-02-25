@@ -248,7 +248,7 @@ export default function ProjectWorkspace() {
               <PcbLayoutTab project={project} />
             </TabsContent>
             <TabsContent value="assembly" className="mt-0 h-full">
-              <AssemblyTab project={project} />
+              <AssemblyTab project={project} requirements={requirements} />
             </TabsContent>
             <TabsContent value="debug" className="mt-0 h-full">
               <DebugTab project={project} />
