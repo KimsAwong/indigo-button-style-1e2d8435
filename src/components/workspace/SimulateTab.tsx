@@ -122,10 +122,10 @@ Context: ${context}`,
       {/* Results */}
       {results && (
         <div className="bg-card border border-border rounded-xl p-5">
-          <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+          <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-primary" /> Simulation Results
           </h3>
-          <div className="prose prose-sm prose-invert max-w-none text-sm text-foreground">
+          <div className="simulation-results text-sm text-foreground">
             <ReactMarkdown>{results}</ReactMarkdown>
           </div>
         </div>
