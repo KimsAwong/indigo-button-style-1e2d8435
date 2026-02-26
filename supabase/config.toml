@@ -6,5 +6,8 @@ verify_jwt = false
 [functions.analyze-circuit-image]
 verify_jwt = false
 
+[functions.analyze-assembly-photo]
+verify_jwt = false
+
 [functions.chat]
 verify_jwt = false
