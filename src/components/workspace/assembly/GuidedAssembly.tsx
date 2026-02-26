@@ -18,63 +18,93 @@ type Phase = {
   prompt: string;
 };
 
+const ASSEMBLY_INSTRUCTION_RULES = `
+CRITICAL FORMATTING RULES — follow these exactly:
+- Every wiring step MUST specify exact terminals: "Connect the NEGATIVE terminal (shorter leg / marked with stripe) of C1 to the POSITIVE terminal of the battery (red wire / + marked terminal)"
+- Never say vague things like "connect the capacitor to power". Always say WHICH terminal of WHICH component to WHICH terminal of WHICH other component.
+- For every component placed, include a VERIFICATION step immediately after using a multimeter:
+  - For resistors: "🔍 TEST: Set multimeter to Ω (resistance) mode. Touch RED probe to one end of R1 and BLACK probe to the other end. Expected reading: 10kΩ ±5%"
+  - For capacitors: "🔍 TEST: Set multimeter to capacitance mode (if available). Touch RED probe to + terminal and BLACK probe to − terminal of C1. Expected reading: ~100µF"
+  - For diodes: "🔍 TEST: Set multimeter to diode mode. Touch RED probe to ANODE (triangle side) and BLACK probe to CATHODE (stripe/bar side). Expected reading: 0.5–0.7V forward drop"
+  - For voltage checks: "🔍 TEST: Set multimeter to DC Voltage mode. Touch RED probe to [specific pin/node] and BLACK probe to GND. Expected reading: [value]V ±10%"
+  - For continuity: "🔍 TEST: Set multimeter to continuity/beep mode. Touch RED probe to [point A] and BLACK probe to [point B]. You should hear a continuous beep confirming the connection."
+- Use this format for each step:
+
+### Step N: [Action Title]
+**Component:** [component name with designator, e.g., R1 (10kΩ resistor)]
+**Action:** [Exact physical instruction with terminal names, colors, pin numbers]
+**Orientation:** [Polarity/direction if applicable — which leg is positive, which is pin 1]
+**Solder:** [Temperature, technique, duration]
+🔍 **Verify:** [Exact multimeter test with probe placement and expected reading]
+⚠️ **Warning:** [Safety note if applicable]
+
+- After completing all steps in a sub-section, include a "✅ CHECKPOINT" block with a table of ALL expected measurements.
+- Use markdown tables for measurement summaries.
+`;
+
 const PHASES: Phase[] = [
   {
     id: "power",
     title: "Phase 1: Power Section",
     icon: Zap,
     description: "Assemble power input, regulation, and distribution components first. This ensures stable power for all other sections.",
-    prompt: `Generate detailed step-by-step assembly instructions for the POWER SECTION of this circuit. Include:
-1. Component placement order (input connectors, voltage regulators, bulk capacitors, decoupling caps)
-2. Soldering instructions with specific tip temperature (e.g. 350°C for leaded, 380°C for lead-free)
-3. Solder type recommendation (63/37, SAC305, etc.)
-4. Polarity warnings for all polarized components (electrolytic caps, diodes)
-5. A pre-test checklist before moving to the next phase
-6. Expected voltage measurements at key test points after powering this section
-Use markdown with clear numbered steps, ⚠️ warnings, and ✅ checkpoints.`,
+    prompt: `Generate extremely detailed, terminal-by-terminal assembly instructions for the POWER SECTION of this circuit.
+${ASSEMBLY_INSTRUCTION_RULES}
+Cover these in order:
+1. Input connector wiring (which wire to which terminal, screw torque if applicable)
+2. Bulk capacitor installation (identify + and − legs, correct orientation on PCB/breadboard)
+3. Voltage regulator placement (pin 1 = IN, pin 2 = GND, pin 3 = OUT — specify for the actual part)
+4. Decoupling capacitors near regulator (specify exact pin proximity)
+5. Power LED indicator with current-limiting resistor (calculate R value, specify anode/cathode)
+6. Post-assembly voltage verification at every power node`,
   },
   {
     id: "control",
     title: "Phase 2: Control Section",
     icon: Cpu,
     description: "Install microcontroller, gate drivers, and signal conditioning circuitry.",
-    prompt: `Generate detailed step-by-step assembly instructions for the CONTROL SECTION of this circuit. Include:
-1. Component placement order (ICs, crystal oscillators, signal resistors/caps)
-2. ESD handling precautions for sensitive ICs
-3. Pin 1 orientation guidance
-4. Soldering technique for fine-pitch components (drag soldering, hot air)
-5. Clock signal verification steps
-6. Expected logic levels and signals after powering this section
-Use markdown with clear numbered steps, ⚠️ warnings, and ✅ checkpoints.`,
+    prompt: `Generate extremely detailed, pin-by-pin assembly instructions for the CONTROL SECTION of this circuit.
+${ASSEMBLY_INSTRUCTION_RULES}
+Cover these in order:
+1. IC socket placement (if used) — pin 1 notch orientation
+2. Microcontroller/driver IC insertion — align pin 1 dot with socket notch
+3. Crystal oscillator wiring — connect pin X1 to OSC_IN, pin X2 to OSC_OUT with load caps to GND
+4. Pull-up/pull-down resistors — specify which MCU pin each connects to and which rail (VCC or GND)
+5. Signal filtering capacitors — specify exact placement between signal pin and nearest GND
+6. Programming header connections — which wire goes to MOSI, MISO, SCK, RESET, VCC, GND
+7. Post-assembly: verify logic levels at each output pin with multimeter in DC voltage mode`,
   },
   {
     id: "protection",
     title: "Phase 3: Protection & Safety",
     icon: Shield,
     description: "Add fuses, TVS diodes, current limiting, thermal protection, and safety interlocks.",
-    prompt: `Generate detailed step-by-step assembly instructions for the PROTECTION SECTION of this circuit. Include:
-1. Fuse installation and rating verification
-2. TVS diode and clamping circuit placement
-3. Current sense resistor installation with kelvin connections if applicable
-4. Thermal shutdown circuit assembly
-5. Creepage and clearance verification for high-voltage sections
-6. Final safety checklist before full power-up
-Use markdown with clear numbered steps, ⚠️ warnings, and ✅ checkpoints.`,
+    prompt: `Generate extremely detailed, terminal-by-terminal assembly instructions for the PROTECTION SECTION.
+${ASSEMBLY_INSTRUCTION_RULES}
+Cover these in order:
+1. Fuse holder installation — connect LINE-IN to one terminal, other terminal feeds the circuit. Verify fuse rating matches design.
+2. TVS diode placement — CATHODE (stripe) toward protected rail, ANODE to GND. Verify with diode mode.
+3. Current sense resistor — connect in series with load path. Verify resistance value (typically 0.01Ω–0.1Ω).
+4. Reverse polarity protection diode or MOSFET — specify exact gate/source/drain connections
+5. Thermal fuse or PTC placement if applicable
+6. Creepage/clearance check for high-voltage sections — measure gap with ruler, minimum 2.5mm/kV
+7. Post-assembly: run continuity test on every protection path`,
   },
   {
     id: "integration",
     title: "Phase 4: Integration & Final Assembly",
     icon: Thermometer,
     description: "Connect all sections, add connectors, enclosure mounting, and perform final checks.",
-    prompt: `Generate detailed step-by-step instructions for FINAL INTEGRATION of this circuit. Include:
-1. Inter-section wiring and connector installation
-2. Ground plane / ground wire connections
-3. Heatsink mounting with thermal compound application
-4. Strain relief for external cables
-5. Complete system power-up sequence (current-limited supply first)
-6. Full functional test procedure
-7. Thermal verification under load
-Use markdown with clear numbered steps, ⚠️ warnings, and ✅ checkpoints.`,
+    prompt: `Generate extremely detailed final integration instructions, wire-by-wire.
+${ASSEMBLY_INSTRUCTION_RULES}
+Cover these in order:
+1. Inter-section wiring — "Connect wire from Power Section output terminal (TP1) to Control Section VCC pin. Use [wire gauge] wire, strip 5mm, tin before soldering."
+2. Ground bus wiring — "Connect GND from Power Section (TP_GND) to Control Section GND pin, then daisy-chain to Protection Section GND."
+3. Signal wiring — "Connect Control Section PWM output (pin X) to gate driver input (pin Y) using twisted pair or shielded wire."
+4. Heatsink mounting — "Apply thermal paste (rice grain size) to MOSFET tab. Secure heatsink with M3 bolt, torque to 0.5 Nm. Verify thermal pad alignment."
+5. Connector crimping — "Strip wire 3mm, insert into crimp terminal, crimp with ratchet tool, tug-test."
+6. FULL SYSTEM TEST TABLE — measure and record: input voltage, output voltage, no-load current, full-load current, ripple voltage, temperature after 5 min run.
+7. Include a "First Power-Up Procedure" with current-limited supply starting at 50% rated voltage.`,
   },
 ];
 
