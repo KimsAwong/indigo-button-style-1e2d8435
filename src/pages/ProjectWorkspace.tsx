@@ -4,8 +4,11 @@ import { motion } from "framer-motion";
 import {
   CircuitBoard, ArrowLeft, Pencil, Cpu, Activity, Layout,
   Wrench, Bug, Shield, Send, Bot, Clock, AlertTriangle,
-  Download, Share2, MoreHorizontal, Loader2
+  Download, Share2, MoreHorizontal, Loader2, Trash2
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -178,6 +181,23 @@ export default function ProjectWorkspace() {
     toast.success("Project exported");
   };
 
+  const shareProject = () => {
+    const url = `${window.location.origin}/projects/${project?.id}`;
+    navigator.clipboard.writeText(url);
+    toast.success("Project link copied to clipboard");
+  };
+
+  const deleteProject = async () => {
+    if (!project || !confirm(`Delete "${project.name}"? This cannot be undone.`)) return;
+    const { error } = await supabase.from("projects").delete().eq("id", project.id);
+    if (error) {
+      toast.error("Failed to delete project");
+    } else {
+      toast.success("Project deleted");
+      navigate("/dashboard");
+    }
+  };
+
   const updateStatus = async (newStatus: string) => {
     if (!project) return;
     const { error } = await supabase
@@ -228,12 +248,24 @@ export default function ProjectWorkspace() {
             <Button variant="outline" size="sm" className="hidden sm:flex gap-1.5" onClick={exportProject}>
               <Download className="h-3.5 w-3.5" /> Export
             </Button>
-            <Button variant="outline" size="sm" className="hidden sm:flex gap-1.5">
+            <Button variant="outline" size="sm" className="hidden sm:flex gap-1.5" onClick={shareProject}>
               <Share2 className="h-3.5 w-3.5" /> Share
             </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8">
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={exportProject}><Download className="h-3.5 w-3.5 mr-2" /> Export JSON</DropdownMenuItem>
+                <DropdownMenuItem onClick={shareProject}><Share2 className="h-3.5 w-3.5 mr-2" /> Copy Link</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={deleteProject} className="text-destructive focus:text-destructive">
+                  <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete Project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
@@ -271,7 +303,7 @@ export default function ProjectWorkspace() {
               <DebugTab project={project} />
             </TabsContent>
             <TabsContent value="compliance" className="mt-0 h-full">
-              <ComplianceTab project={project} />
+              <ComplianceTab project={project} requirements={requirements} />
             </TabsContent>
           </div>
         </Tabs>
