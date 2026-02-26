@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { streamChat } from "@/lib/stream-chat";
 import { toast } from "sonner";
+import { generateCircuitPDF } from "@/lib/generate-circuit-pdf";
 import ReactMarkdown from "react-markdown";
 
 import DesignTab from "@/components/workspace/DesignTab";
@@ -259,6 +260,7 @@ export default function ProjectWorkspace() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={exportProject}><Download className="h-3.5 w-3.5 mr-2" /> Export JSON</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => { if (project) { generateCircuitPDF(project, requirements?.ai_analysis); toast.success("PDF downloaded"); } }}><Download className="h-3.5 w-3.5 mr-2" /> Export Circuit PDF</DropdownMenuItem>
                 <DropdownMenuItem onClick={shareProject}><Share2 className="h-3.5 w-3.5 mr-2" /> Copy Link</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={deleteProject} className="text-destructive focus:text-destructive">
