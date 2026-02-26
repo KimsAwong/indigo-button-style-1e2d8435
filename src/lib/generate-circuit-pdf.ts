@@ -28,286 +28,655 @@ type ProjectData = {
   industry_sectors?: string[] | null;
 };
 
-const COLORS = {
-  primary: [14, 165, 233] as [number, number, number],     // sky-500
-  dark: [15, 23, 42] as [number, number, number],           // slate-900
-  muted: [100, 116, 139] as [number, number, number],       // slate-500
-  light: [241, 245, 249] as [number, number, number],       // slate-100
-  danger: [239, 68, 68] as [number, number, number],        // red-500
-  white: [255, 255, 255] as [number, number, number],
-  accent: [34, 197, 94] as [number, number, number],        // green-500
+type SimulationData = {
+  type?: string;
+  results?: string;
 };
 
-function drawHeader(doc: jsPDF, projectName: string) {
-  // Header bar
-  doc.setFillColor(...COLORS.dark);
+type AssemblyData = {
+  bom?: { name: string; value: string; package_type: string; quantity: number; estimated_cost: string; supplier: string }[];
+  assemblySteps?: string[];
+  testingProtocol?: string;
+};
+
+const C = {
+  primary: [14, 165, 233] as [number, number, number],
+  dark: [15, 23, 42] as [number, number, number],
+  muted: [100, 116, 139] as [number, number, number],
+  light: [241, 245, 249] as [number, number, number],
+  danger: [239, 68, 68] as [number, number, number],
+  white: [255, 255, 255] as [number, number, number],
+  accent: [34, 197, 94] as [number, number, number],
+};
+
+function header(doc: jsPDF, projectName: string) {
+  doc.setFillColor(...C.dark);
   doc.rect(0, 0, 210, 32, "F");
-
-  // Accent line
-  doc.setFillColor(...COLORS.primary);
+  doc.setFillColor(...C.primary);
   doc.rect(0, 32, 210, 1.5, "F");
-
-  // Title
-  doc.setTextColor(...COLORS.white);
+  doc.setTextColor(...C.white);
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
-  doc.text("ACDE — Circuit Diagram Report", 14, 15);
-
+  doc.text("ACDE — Complete Build Package", 14, 15);
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.text(projectName, 14, 23);
-
-  // Date
   doc.setFontSize(8);
-  doc.text(`Generated: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`, 210 - 14, 23, { align: "right" });
+  doc.text(`Generated: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`, 196, 23, { align: "right" });
 }
 
-function sectionTitle(doc: jsPDF, y: number, title: string): number {
-  doc.setFillColor(...COLORS.primary);
+function section(doc: jsPDF, y: number, title: string): number {
+  doc.setFillColor(...C.primary);
   doc.rect(14, y, 3, 7, "F");
-  doc.setTextColor(...COLORS.dark);
+  doc.setTextColor(...C.dark);
   doc.setFontSize(12);
   doc.setFont("helvetica", "bold");
   doc.text(title, 20, y + 5.5);
   return y + 12;
 }
 
-function checkPage(doc: jsPDF, y: number, needed = 20): number {
-  if (y + needed > 280) {
-    doc.addPage();
-    return 15;
-  }
+function pageCheck(doc: jsPDF, y: number, needed = 20): number {
+  if (y + needed > 280) { doc.addPage(); return 15; }
   return y;
 }
 
-export function generateCircuitPDF(project: ProjectData, analysis: AnalysisData | null) {
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const a = analysis || ({} as AnalysisData);
+function trunc(s: string, max: number): string {
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+}
 
-  drawHeader(doc, project.name);
-
-  let y = 42;
-
-  // === Project Overview ===
-  y = sectionTitle(doc, y, "Project Overview");
+function kvRow(doc: jsPDF, y: number, label: string, value: string): number {
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...C.dark);
   doc.setFontSize(9);
+  doc.text(`${label}:`, 20, y);
   doc.setFont("helvetica", "normal");
-  doc.setTextColor(...COLORS.muted);
+  doc.setTextColor(...C.muted);
+  doc.text(String(value), 55, y);
+  return y + 5.5;
+}
 
-  const overview = [
-    ["Project", project.name],
-    ["Description", project.description || a.description || "N/A"],
-    ["Scale", project.scale_category || a.scale_category || "N/A"],
-    ["Risk Level", project.risk_level || a.risk_level || "N/A"],
-    ["Status", project.status || "N/A"],
-    ["Topology", a.topology || a.topology_suggestions?.[0]?.name || a.topology_suggestions?.[0] || "N/A"],
-    ["Confidence", a.confidence != null ? `${a.confidence}%` : "N/A"],
-  ];
+// ======= SCHEMATIC DRAWING HELPERS =======
 
-  overview.forEach(([label, value]) => {
-    y = checkPage(doc, y, 6);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...COLORS.dark);
-    doc.text(`${label}:`, 20, y);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...COLORS.muted);
-    doc.text(String(value), 55, y);
-    y += 5.5;
+function drawResistor(doc: jsPDF, x: number, y: number, label: string, value?: string) {
+  doc.setDrawColor(...C.dark);
+  doc.setLineWidth(0.3);
+  doc.line(x - 8, y, x - 5, y);
+  // Zigzag
+  const pts: [number, number][] = [[-5, 0], [-4, -2], [-2, 2], [0, -2], [2, 2], [4, -2], [5, 0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    doc.line(x + pts[i][0], y + pts[i][1], x + pts[i + 1][0], y + pts[i + 1][1]);
+  }
+  doc.line(x + 5, y, x + 8, y);
+  doc.setFontSize(5);
+  doc.setTextColor(...C.dark);
+  doc.text(label, x, y - 4, { align: "center" });
+  if (value) { doc.setTextColor(...C.muted); doc.text(value, x, y + 5, { align: "center" }); }
+}
+
+function drawCapacitor(doc: jsPDF, x: number, y: number, label: string, value?: string) {
+  doc.setDrawColor(...C.dark);
+  doc.setLineWidth(0.3);
+  doc.line(x - 8, y, x - 1.5, y);
+  doc.line(x - 1.5, y - 3, x - 1.5, y + 3);
+  doc.line(x + 1.5, y - 3, x + 1.5, y + 3);
+  doc.line(x + 1.5, y, x + 8, y);
+  doc.setFontSize(5);
+  doc.setTextColor(...C.dark);
+  doc.text(label, x, y - 5, { align: "center" });
+  if (value) { doc.setTextColor(...C.muted); doc.text(value, x, y + 6, { align: "center" }); }
+}
+
+function drawDiode(doc: jsPDF, x: number, y: number, label: string) {
+  doc.setDrawColor(...C.dark);
+  doc.setLineWidth(0.3);
+  doc.line(x - 8, y, x - 2, y);
+  doc.triangle(x - 2, y - 2.5, x - 2, y + 2.5, x + 2, y, "S");
+  doc.line(x + 2, y - 2.5, x + 2, y + 2.5);
+  doc.line(x + 2, y, x + 8, y);
+  doc.setFontSize(5);
+  doc.setTextColor(...C.dark);
+  doc.text(label, x, y - 5, { align: "center" });
+}
+
+function drawMOSFET(doc: jsPDF, x: number, y: number, label: string) {
+  doc.setDrawColor(...C.dark);
+  doc.setLineWidth(0.3);
+  doc.line(x - 8, y, x - 3, y);
+  doc.line(x - 3, y - 4, x - 3, y + 4);
+  doc.line(x - 1, y - 4, x - 1, y - 2);
+  doc.line(x - 1, y - 1, x - 1, y + 1);
+  doc.line(x - 1, y + 2, x - 1, y + 4);
+  doc.line(x - 1, y - 3, x + 4, y - 3);
+  doc.line(x + 4, y - 3, x + 4, y - 6);
+  doc.line(x - 1, y + 3, x + 4, y + 3);
+  doc.line(x + 4, y + 3, x + 4, y + 6);
+  doc.setFontSize(5);
+  doc.setTextColor(...C.dark);
+  doc.text(label, x + 6, y - 4);
+}
+
+function drawIC(doc: jsPDF, x: number, y: number, label: string) {
+  doc.setDrawColor(...C.dark);
+  doc.setFillColor(...C.light);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(x - 6, y - 5, 12, 10, 1, 1, "FD");
+  doc.setFontSize(4);
+  doc.setTextColor(...C.dark);
+  doc.text(trunc(label, 8), x, y + 1, { align: "center" });
+}
+
+function drawSchematicPage(doc: jsPDF, a: AnalysisData, projectName: string) {
+  doc.addPage();
+  doc.setFillColor(...C.dark);
+  doc.rect(0, 0, 210, 20, "F");
+  doc.setTextColor(...C.white);
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.text("Circuit Schematic", 14, 13);
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.text(projectName, 196, 13, { align: "right" });
+  doc.setFillColor(...C.primary);
+  doc.rect(0, 20, 210, 1, "F");
+
+  // Draw border
+  doc.setDrawColor(...C.muted);
+  doc.setLineWidth(0.4);
+  doc.rect(8, 25, 194, 258, "S");
+
+  // Grid pattern (dots)
+  doc.setDrawColor(220, 220, 220);
+  for (let gx = 18; gx < 196; gx += 10) {
+    for (let gy = 35; gy < 275; gy += 10) {
+      doc.circle(gx, gy, 0.2, "F");
+    }
+  }
+
+  const components = a.components || [];
+  if (components.length === 0) {
+    doc.setFontSize(10);
+    doc.setTextColor(...C.muted);
+    doc.text("No component data available for schematic.", 105, 150, { align: "center" });
+    return;
+  }
+
+  // Layout components in grid
+  const cols = 4;
+  const spacingX = 44;
+  const spacingY = 35;
+  const startX = 35;
+  const startY = 50;
+
+  const getSymType = (name: string): string => {
+    const n = name.toLowerCase();
+    if (n.includes("resistor") || n.startsWith("r")) return "resistor";
+    if (n.includes("capacitor") || n.startsWith("c")) return "capacitor";
+    if (n.includes("diode") || n.startsWith("d") || n.includes("led")) return "diode";
+    if (n.includes("mosfet") || n.includes("transistor") || n.includes("fet") || n.startsWith("q")) return "mosfet";
+    return "ic";
+  };
+
+  components.forEach((comp, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const cx = startX + col * spacingX;
+    const cy = startY + row * spacingY;
+
+    if (cy > 270) return;
+
+    const sym = getSymType(comp.name);
+    switch (sym) {
+      case "resistor": drawResistor(doc, cx, cy, comp.name, comp.value); break;
+      case "capacitor": drawCapacitor(doc, cx, cy, comp.name, comp.value); break;
+      case "diode": drawDiode(doc, cx, cy, comp.name); break;
+      case "mosfet": drawMOSFET(doc, cx, cy, comp.name); break;
+      default: drawIC(doc, cx, cy, comp.name); break;
+    }
+
+    // Draw connection lines to next component
+    if (i < components.length - 1 && col < cols - 1) {
+      doc.setDrawColor(...C.muted);
+      doc.setLineWidth(0.2);
+      doc.line(cx + 8, cy, cx + spacingX - 8, cy);
+    }
   });
 
+  // Draw connections from data
+  const connections = a.connections || [];
+  if (connections.length > 0) {
+    doc.setDrawColor(...C.primary);
+    doc.setLineWidth(0.3);
+    connections.slice(0, 20).forEach((conn, i) => {
+      // Show net labels at bottom
+      const ly = 265 - (i % 3) * 4;
+      const lx = 15 + Math.floor(i / 3) * 50;
+      if (lx < 190) {
+        doc.setFontSize(4);
+        doc.setTextColor(...C.primary);
+        doc.text(`${conn.from} → ${conn.to} [${conn.net_name || "net"}]`, lx, ly);
+      }
+    });
+  }
+
+  // Title block
+  doc.setFillColor(...C.light);
+  doc.rect(130, 268, 72, 14, "F");
+  doc.setDrawColor(...C.muted);
+  doc.rect(130, 268, 72, 14, "S");
+  doc.setFontSize(6);
+  doc.setTextColor(...C.dark);
+  doc.setFont("helvetica", "bold");
+  doc.text(projectName, 134, 273);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(5);
+  doc.setTextColor(...C.muted);
+  doc.text(`${a.topology || "Circuit"} | ${a.voltage_estimate || ""} | ACDE`, 134, 278);
+}
+
+function drawBlockDiagramPage(doc: jsPDF, a: AnalysisData, projectName: string) {
+  doc.addPage();
+  doc.setFillColor(...C.dark);
+  doc.rect(0, 0, 210, 20, "F");
+  doc.setTextColor(...C.white);
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.text("System Block Diagram", 14, 13);
+  doc.setFillColor(...C.primary);
+  doc.rect(0, 20, 210, 1, "F");
+
+  const topology = a.topology || a.topology_suggestions?.[0]?.name || a.topology_suggestions?.[0] || "";
+  const blocks: { label: string; detail: string; highlight?: boolean }[] = [
+    { label: "Input Source", detail: a.voltage_estimate || "DC In", highlight: true },
+  ];
+
+  if (topology.toLowerCase().includes("inverter") || topology.toLowerCase().includes("h-bridge")) {
+    blocks.push({ label: "DC-DC Boost", detail: "Step-up" });
+    blocks.push({ label: "H-Bridge", detail: topology, highlight: true });
+    blocks.push({ label: "Output Filter", detail: "LC Filter" });
+  } else if (topology.toLowerCase().includes("buck")) {
+    blocks.push({ label: "PWM Controller", detail: "Control" });
+    blocks.push({ label: "Power Stage", detail: topology, highlight: true });
+    blocks.push({ label: "Output Filter", detail: "LC Filter" });
+  } else {
+    const kc = a.key_components || [];
+    kc.slice(0, 3).forEach((c) => blocks.push({ label: c, detail: "Stage" }));
+    if (kc.length === 0) blocks.push({ label: "Processing", detail: topology || "Main", highlight: true });
+  }
+  blocks.push({ label: "Output Load", detail: a.power_estimate || "Load", highlight: true });
+
+  const bw = 38;
+  const bh = 18;
+  const gap = 12;
+  const totalW = blocks.length * (bw + gap) - gap;
+  const sx = (210 - totalW) / 2;
+  const by = 80;
+
+  blocks.forEach((b, i) => {
+    const bx = sx + i * (bw + gap);
+    const fc = b.highlight ? C.primary : C.light;
+    doc.setFillColor(fc[0], fc[1], fc[2]);
+    doc.roundedRect(bx, by, bw, bh, 2, 2, "F");
+    doc.setFontSize(6);
+    doc.setFont("helvetica", "bold");
+    const tc = b.highlight ? C.white : C.dark;
+    doc.setTextColor(tc[0], tc[1], tc[2]);
+    doc.text(trunc(b.label, 12), bx + bw / 2, by + 7, { align: "center" });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(5);
+    const dc = b.highlight ? [200, 230, 255] as [number, number, number] : C.muted;
+    doc.setTextColor(dc[0], dc[1], dc[2]);
+    doc.text(trunc(b.detail, 14), bx + bw / 2, by + 13, { align: "center" });
+
+    if (i < blocks.length - 1) {
+      doc.setDrawColor(...C.primary);
+      doc.setLineWidth(0.5);
+      doc.line(bx + bw, by + bh / 2, bx + bw + gap, by + bh / 2);
+      // Arrow
+      doc.setFillColor(...C.primary);
+      doc.triangle(bx + bw + gap - 2, by + bh / 2 - 1.5, bx + bw + gap - 2, by + bh / 2 + 1.5, bx + bw + gap, by + bh / 2, "F");
+    }
+  });
+
+  // Control block below
+  const cx = sx + Math.floor(blocks.length / 2) * (bw + gap);
+  const cy = by + bh + 20;
+  doc.setFillColor(...C.light);
+  doc.setDrawColor(...C.muted);
+  doc.setLineDashPattern([1, 1], 0);
+  doc.roundedRect(cx, cy, bw, bh, 2, 2, "FD");
+  doc.setLineDashPattern([], 0);
+  doc.setFontSize(6);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...C.dark);
+  doc.text("Control Logic", cx + bw / 2, cy + 7, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(5);
+  doc.setTextColor(...C.muted);
+  doc.text("MCU / Driver IC", cx + bw / 2, cy + 13, { align: "center" });
+
+  // Dashed line up
+  doc.setDrawColor(...C.muted);
+  doc.setLineDashPattern([1, 1], 0);
+  doc.line(cx + bw / 2, cy, cx + bw / 2, by + bh);
+  doc.setLineDashPattern([], 0);
+}
+
+// ========== MAIN EXPORT ==========
+
+export function generateCircuitPDF(
+  project: ProjectData,
+  analysis: AnalysisData | null,
+  options?: {
+    simulationResults?: string;
+    bomData?: any[];
+    assemblySteps?: string[];
+    testingProtocol?: string;
+  }
+) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const a = analysis || ({} as AnalysisData);
+  const opts = options || {};
+
+  header(doc, project.name);
+  let y = 42;
+
+  // === Table of Contents ===
+  y = section(doc, y, "Table of Contents");
+  const tocItems = [
+    "1. Project Overview",
+    "2. Electrical Specifications",
+    "3. System Block Diagram",
+    "4. Detailed Circuit Schematic",
+    "5. Components List",
+    "6. Connections / Netlist",
+    "7. Safety Warnings",
+    "8. Improvement Suggestions",
+  ];
+  if (opts.simulationResults) tocItems.push("9. Simulation Results");
+  if (opts.bomData && opts.bomData.length > 0) tocItems.push("10. Bill of Materials (BOM)");
+  if (opts.assemblySteps) tocItems.push("11. Assembly Instructions");
+  if (opts.testingProtocol) tocItems.push("12. Testing Protocol");
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...C.muted);
+  tocItems.forEach((item) => {
+    doc.text(item, 20, y);
+    y += 5;
+  });
+  y += 6;
+
+  // === Project Overview ===
+  y = pageCheck(doc, y, 50);
+  y = section(doc, y, "1. Project Overview");
+  y = kvRow(doc, y, "Project", project.name);
+  y = kvRow(doc, y, "Description", project.description || a.description || "N/A");
+  y = kvRow(doc, y, "Scale", project.scale_category || a.scale_category || "N/A");
+  y = kvRow(doc, y, "Risk Level", project.risk_level || a.risk_level || "N/A");
+  y = kvRow(doc, y, "Status", project.status || "N/A");
+  y = kvRow(doc, y, "Topology", a.topology || a.topology_suggestions?.[0]?.name || a.topology_suggestions?.[0] || "N/A");
+  y = kvRow(doc, y, "Confidence", a.confidence != null ? `${a.confidence}%` : "N/A");
   y += 4;
 
   // === Electrical Specifications ===
-  y = checkPage(doc, y, 30);
-  y = sectionTitle(doc, y, "Electrical Specifications");
-
-  const specs = [
-    ["Voltage", a.voltage_estimate],
-    ["Current", a.current_estimate],
-    ["Power", a.power_estimate],
-  ].filter(([, v]) => v);
-
+  y = pageCheck(doc, y, 30);
+  y = section(doc, y, "2. Electrical Specifications");
+  const specs = [["Voltage", a.voltage_estimate], ["Current", a.current_estimate], ["Power", a.power_estimate]].filter(([, v]) => v);
   if (specs.length > 0) {
-    const boxW = 55;
+    const bw = 55;
     specs.forEach(([label, value], i) => {
-      const x = 14 + i * (boxW + 5);
-      doc.setFillColor(...COLORS.light);
-      doc.roundedRect(x, y, boxW, 16, 2, 2, "F");
+      const x = 14 + i * (bw + 5);
+      doc.setFillColor(...C.light);
+      doc.roundedRect(x, y, bw, 16, 2, 2, "F");
       doc.setFontSize(8);
-      doc.setTextColor(...COLORS.muted);
+      doc.setTextColor(...C.muted);
       doc.text(String(label), x + 4, y + 5);
       doc.setFontSize(11);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(...COLORS.dark);
+      doc.setTextColor(...C.dark);
       doc.text(String(value), x + 4, y + 12);
       doc.setFont("helvetica", "normal");
     });
     y += 22;
   } else {
     doc.setFontSize(9);
-    doc.setTextColor(...COLORS.muted);
+    doc.setTextColor(...C.muted);
     doc.text("No electrical specifications available.", 20, y);
     y += 8;
   }
 
+  // === Block Diagram (dedicated page) ===
+  drawBlockDiagramPage(doc, a, project.name);
+
+  // === Detailed Schematic (dedicated page) ===
+  drawSchematicPage(doc, a, project.name);
+
   // === Components Table ===
+  doc.addPage();
+  let cy = 15;
+  cy = section(doc, cy, `5. Components (${(a.components || []).length})`);
   const components = a.components || [];
   if (components.length > 0) {
-    y = checkPage(doc, y, 30);
-    y = sectionTitle(doc, y, `Components (${components.length})`);
-
-    // Table header
-    doc.setFillColor(...COLORS.dark);
-    doc.rect(14, y, 182, 7, "F");
+    doc.setFillColor(...C.dark);
+    doc.rect(14, cy, 182, 7, "F");
     doc.setFontSize(8);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(...COLORS.white);
+    doc.setTextColor(...C.white);
     const cols = [14, 70, 110, 145, 170];
-    ["Component", "Value", "Package", "Qty"].forEach((h, i) => {
-      doc.text(h, cols[i] + 3, y + 5);
-    });
-    y += 7;
+    ["Component", "Value", "Package", "Qty"].forEach((h, i) => doc.text(h, cols[i] + 3, cy + 5));
+    cy += 7;
 
-    components.forEach((c, i) => {
-      y = checkPage(doc, y, 7);
-      if (i % 2 === 0) {
-        doc.setFillColor(...COLORS.light);
-        doc.rect(14, y, 182, 6.5, "F");
-      }
+    components.forEach((comp, i) => {
+      cy = pageCheck(doc, cy, 7);
+      if (i % 2 === 0) { doc.setFillColor(...C.light); doc.rect(14, cy, 182, 6.5, "F"); }
       doc.setFontSize(8);
       doc.setFont("helvetica", "normal");
-      doc.setTextColor(...COLORS.dark);
-      doc.text(truncate(c.name, 30), cols[0] + 3, y + 4.5);
-      doc.setTextColor(...COLORS.muted);
-      doc.text(truncate(c.value || "—", 20), cols[1] + 3, y + 4.5);
-      doc.text(truncate(c.package || "—", 18), cols[2] + 3, y + 4.5);
-      doc.text(String(c.quantity || 1), cols[3] + 3, y + 4.5);
-      y += 6.5;
+      doc.setTextColor(...C.dark);
+      doc.text(trunc(comp.name, 30), cols[0] + 3, cy + 4.5);
+      doc.setTextColor(...C.muted);
+      doc.text(trunc(comp.value || "—", 20), cols[1] + 3, cy + 4.5);
+      doc.text(trunc(comp.package || "—", 18), cols[2] + 3, cy + 4.5);
+      doc.text(String(comp.quantity || 1), cols[3] + 3, cy + 4.5);
+      cy += 6.5;
     });
-    y += 6;
+    cy += 6;
   }
 
   // === Key Components ===
-  const keyComponents = a.key_components || [];
-  if (keyComponents.length > 0) {
-    y = checkPage(doc, y, 20);
-    y = sectionTitle(doc, y, "Key Components");
+  const kc = a.key_components || [];
+  if (kc.length > 0) {
+    cy = pageCheck(doc, cy, 20);
+    cy = section(doc, cy, "Key Components");
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(...COLORS.muted);
-    const kcText = keyComponents.join("  •  ");
-    const lines = doc.splitTextToSize(kcText, 170);
-    doc.text(lines, 20, y);
-    y += lines.length * 5 + 4;
+    doc.setTextColor(...C.muted);
+    const kcLines = doc.splitTextToSize(kc.join("  •  "), 170);
+    doc.text(kcLines, 20, cy);
+    cy += kcLines.length * 5 + 4;
   }
 
-  // === Connections / Netlist ===
+  // === Connections ===
   const connections = a.connections || [];
   if (connections.length > 0) {
-    y = checkPage(doc, y, 30);
-    y = sectionTitle(doc, y, `Connections / Netlist (${connections.length})`);
-
-    doc.setFillColor(...COLORS.dark);
-    doc.rect(14, y, 182, 7, "F");
+    cy = pageCheck(doc, cy, 30);
+    cy = section(doc, cy, `6. Connections / Netlist (${connections.length})`);
+    doc.setFillColor(...C.dark);
+    doc.rect(14, cy, 182, 7, "F");
     doc.setFontSize(8);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(...COLORS.white);
-    ["From", "To", "Net"].forEach((h, i) => {
-      doc.text(h, 14 + i * 62 + 3, y + 5);
-    });
-    y += 7;
+    doc.setTextColor(...C.white);
+    ["From", "To", "Net"].forEach((h, i) => doc.text(h, 14 + i * 62 + 3, cy + 5));
+    cy += 7;
 
-    connections.forEach((c, i) => {
-      y = checkPage(doc, y, 7);
-      if (i % 2 === 0) {
-        doc.setFillColor(...COLORS.light);
-        doc.rect(14, y, 182, 6.5, "F");
-      }
+    connections.forEach((conn, i) => {
+      cy = pageCheck(doc, cy, 7);
+      if (i % 2 === 0) { doc.setFillColor(...C.light); doc.rect(14, cy, 182, 6.5, "F"); }
       doc.setFontSize(8);
       doc.setFont("helvetica", "normal");
-      doc.setTextColor(...COLORS.dark);
-      doc.text(truncate(c.from, 30), 17, y + 4.5);
-      doc.text(truncate(c.to, 30), 79, y + 4.5);
-      doc.setTextColor(...COLORS.primary);
-      doc.text(truncate(c.net_name || "—", 30), 141, y + 4.5);
-      y += 6.5;
+      doc.setTextColor(...C.dark);
+      doc.text(trunc(conn.from, 30), 17, cy + 4.5);
+      doc.text(trunc(conn.to, 30), 79, cy + 4.5);
+      doc.setTextColor(...C.primary);
+      doc.text(trunc(conn.net_name || "—", 30), 141, cy + 4.5);
+      cy += 6.5;
     });
-    y += 6;
+    cy += 6;
   }
 
   // === Safety Warnings ===
   const warnings = a.safety_warnings || [];
   if (warnings.length > 0) {
-    y = checkPage(doc, y, 20);
-    y = sectionTitle(doc, y, "Safety Warnings");
-
+    cy = pageCheck(doc, cy, 20);
+    cy = section(doc, cy, "7. Safety Warnings");
     warnings.forEach((w) => {
-      y = checkPage(doc, y, 10);
+      cy = pageCheck(doc, cy, 10);
       doc.setFillColor(254, 242, 242);
       const lines = doc.splitTextToSize(w, 165);
-      const boxH = lines.length * 4.5 + 5;
-      doc.roundedRect(14, y, 182, boxH, 1.5, 1.5, "F");
+      const bh = lines.length * 4.5 + 5;
+      doc.roundedRect(14, cy, 182, bh, 1.5, 1.5, "F");
       doc.setFontSize(8);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(...COLORS.danger);
-      doc.text("⚠", 18, y + 4.5);
+      doc.setTextColor(...C.danger);
+      doc.text("!", 18, cy + 4.5);
       doc.setFont("helvetica", "normal");
-      doc.setTextColor(...COLORS.dark);
-      doc.text(lines, 25, y + 4.5);
-      y += boxH + 3;
+      doc.setTextColor(...C.dark);
+      doc.text(lines, 25, cy + 4.5);
+      cy += bh + 3;
     });
-    y += 3;
+    cy += 3;
   }
 
   // === Suggestions ===
   const suggestions = a.suggestions || [];
   if (suggestions.length > 0) {
-    y = checkPage(doc, y, 20);
-    y = sectionTitle(doc, y, "Improvement Suggestions");
+    cy = pageCheck(doc, cy, 20);
+    cy = section(doc, cy, "8. Improvement Suggestions");
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-
     suggestions.forEach((s, i) => {
-      y = checkPage(doc, y, 8);
-      doc.setTextColor(...COLORS.accent);
-      doc.text(`${i + 1}.`, 20, y);
-      doc.setTextColor(...COLORS.dark);
+      cy = pageCheck(doc, cy, 8);
+      doc.setTextColor(...C.accent);
+      doc.text(`${i + 1}.`, 20, cy);
+      doc.setTextColor(...C.dark);
       const lines = doc.splitTextToSize(s, 160);
-      doc.text(lines, 27, y);
-      y += lines.length * 4.5 + 2;
+      doc.text(lines, 27, cy);
+      cy += lines.length * 4.5 + 2;
     });
-    y += 4;
+    cy += 4;
+  }
+
+  // === Simulation Results ===
+  if (opts.simulationResults) {
+    doc.addPage();
+    let sy = 15;
+    sy = section(doc, sy, "9. Simulation Results");
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...C.dark);
+    // Strip markdown formatting for PDF
+    const cleanText = opts.simulationResults
+      .replace(/#{1,4}\s*/g, "")
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/\*(.*?)\*/g, "$1")
+      .replace(/`(.*?)`/g, "$1")
+      .replace(/\|/g, " | ");
+    const simLines = doc.splitTextToSize(cleanText, 175);
+    simLines.forEach((line: string) => {
+      sy = pageCheck(doc, sy, 5);
+      doc.text(line, 18, sy);
+      sy += 4;
+    });
+  }
+
+  // === BOM ===
+  if (opts.bomData && opts.bomData.length > 0) {
+    doc.addPage();
+    let by2 = 15;
+    by2 = section(doc, by2, `10. Bill of Materials (${opts.bomData.length} items)`);
+    doc.setFillColor(...C.dark);
+    doc.rect(14, by2, 182, 7, "F");
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...C.white);
+    const bcols = [14, 55, 90, 120, 145, 165];
+    ["Component", "Value", "Package", "Qty", "Cost", "Supplier"].forEach((h, i) => doc.text(h, bcols[i] + 2, by2 + 5));
+    by2 += 7;
+
+    opts.bomData.forEach((item: any, i: number) => {
+      by2 = pageCheck(doc, by2, 7);
+      if (i % 2 === 0) { doc.setFillColor(...C.light); doc.rect(14, by2, 182, 6.5, "F"); }
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...C.dark);
+      doc.text(trunc(item.name || "", 20), bcols[0] + 2, by2 + 4.5);
+      doc.setTextColor(...C.muted);
+      doc.text(trunc(item.value || "—", 16), bcols[1] + 2, by2 + 4.5);
+      doc.text(trunc(item.package_type || "—", 14), bcols[2] + 2, by2 + 4.5);
+      doc.text(String(item.quantity || 1), bcols[3] + 2, by2 + 4.5);
+      doc.text(trunc(item.estimated_cost || "—", 10), bcols[4] + 2, by2 + 4.5);
+      doc.text(trunc(item.supplier || "—", 12), bcols[5] + 2, by2 + 4.5);
+      by2 += 6.5;
+    });
+  }
+
+  // === Assembly Instructions ===
+  if (opts.assemblySteps && opts.assemblySteps.length > 0) {
+    doc.addPage();
+    let ay = 15;
+    ay = section(doc, ay, "11. Assembly Instructions");
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    opts.assemblySteps.forEach((step, i) => {
+      ay = pageCheck(doc, ay, 8);
+      doc.setTextColor(...C.primary);
+      doc.text(`Step ${i + 1}.`, 20, ay);
+      doc.setTextColor(...C.dark);
+      const lines = doc.splitTextToSize(step, 155);
+      doc.text(lines, 38, ay);
+      ay += lines.length * 4.5 + 3;
+    });
+  }
+
+  // === Testing Protocol ===
+  if (opts.testingProtocol) {
+    doc.addPage();
+    let ty = 15;
+    ty = section(doc, ty, "12. Testing Protocol");
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...C.dark);
+    const cleanTest = opts.testingProtocol.replace(/#{1,4}\s*/g, "").replace(/\*\*(.*?)\*\*/g, "$1").replace(/`(.*?)`/g, "$1");
+    const tLines = doc.splitTextToSize(cleanTest, 175);
+    tLines.forEach((line: string) => {
+      ty = pageCheck(doc, ty, 5);
+      doc.text(line, 18, ty);
+      ty += 4;
+    });
   }
 
   // === Industry Sectors ===
   const sectors = project.industry_sectors || a.industry_sectors || [];
   if (sectors.length > 0) {
-    y = checkPage(doc, y, 14);
-    y = sectionTitle(doc, y, "Industry Sectors");
+    cy = pageCheck(doc, 250, 14);
+    cy = section(doc, cy, "Industry Sectors");
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
-    doc.setTextColor(...COLORS.muted);
-    doc.text(sectors.join("  •  "), 20, y);
-    y += 8;
+    doc.setTextColor(...C.muted);
+    doc.text(sectors.join("  •  "), 20, cy);
   }
 
   // === Footer on every page ===
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p);
-    doc.setFillColor(...COLORS.light);
+    doc.setFillColor(...C.light);
     doc.rect(0, 290, 210, 7, "F");
     doc.setFontSize(7);
-    doc.setTextColor(...COLORS.muted);
-    doc.text("ACDE — AI Circuit Design Engineer", 14, 294);
+    doc.setTextColor(...C.muted);
+    doc.text("ACDE — AI Circuit Design Engineer | Complete Build Package", 14, 294);
     doc.text(`Page ${p} of ${pages}`, 196, 294, { align: "right" });
   }
 
-  // Save
-  const filename = `${project.name.replace(/\s+/g, "_")}_circuit_diagram.pdf`;
+  const filename = `${project.name.replace(/\s+/g, "_")}_build_package.pdf`;
   doc.save(filename);
-}
-
-function truncate(str: string, max: number): string {
-  return str.length > max ? str.slice(0, max - 1) + "…" : str;
 }

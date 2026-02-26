@@ -2,6 +2,7 @@ import { CircuitBoard, Zap, Cpu, AlertTriangle, CheckCircle2, FileDown } from "l
 import { Button } from "@/components/ui/button";
 import { generateCircuitPDF } from "@/lib/generate-circuit-pdf";
 import { toast } from "sonner";
+import SchematicView from "./schematic/SchematicView";
 
 type Props = {
   project: any;
@@ -42,6 +43,11 @@ export default function DesignTab({ project, requirements, onStatusChange }: Pro
           </div>
         )}
       </div>
+
+      {/* Circuit Schematic */}
+      {analysis && (
+        <SchematicView project={project} analysis={analysis} />
+      )}
 
       {/* Topology */}
       {analysis?.topology_suggestions?.length > 0 && (
@@ -107,11 +113,11 @@ export default function DesignTab({ project, requirements, onStatusChange }: Pro
           variant="outline"
           onClick={() => {
             generateCircuitPDF(project, analysis);
-            toast.success("PDF downloaded");
+            toast.success("Complete build package PDF downloaded");
           }}
           className="gap-1.5"
         >
-          <FileDown className="h-4 w-4" /> Download Circuit PDF
+          <FileDown className="h-4 w-4" /> Download Build Package PDF
         </Button>
         {project.status === "designing" && (
           <Button onClick={() => onStatusChange("simulating")} className="glow-primary">

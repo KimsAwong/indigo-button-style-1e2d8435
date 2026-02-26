@@ -1,0 +1,46 @@
+import { useState } from "react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Layers, CircuitBoard } from "lucide-react";
+import BlockDiagram from "./BlockDiagram";
+import DetailedSchematic from "./DetailedSchematic";
+
+type Props = {
+  project: any;
+  analysis: Record<string, any> | null;
+};
+
+export default function SchematicView({ project, analysis }: Props) {
+  const [view, setView] = useState("block");
+
+  const components = analysis?.components || [];
+  const connections = analysis?.connections || [];
+
+  return (
+    <div className="space-y-4">
+      <Tabs value={view} onValueChange={setView}>
+        <TabsList className="bg-secondary/50">
+          <TabsTrigger value="block" className="gap-1.5 text-xs">
+            <Layers className="h-3.5 w-3.5" /> Block Diagram
+          </TabsTrigger>
+          <TabsTrigger value="detailed" className="gap-1.5 text-xs">
+            <CircuitBoard className="h-3.5 w-3.5" /> Detailed Schematic
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="block" className="mt-3">
+          <BlockDiagram analysis={analysis} projectName={project.name} />
+        </TabsContent>
+
+        <TabsContent value="detailed" className="mt-3">
+          <DetailedSchematic
+            components={components}
+            connections={connections}
+            topology={analysis?.topology || analysis?.topology_suggestions?.[0]?.name || analysis?.topology_suggestions?.[0]}
+            projectName={project.name}
+            voltageEstimate={analysis?.voltage_estimate}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
