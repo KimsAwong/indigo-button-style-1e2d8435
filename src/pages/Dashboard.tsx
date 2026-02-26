@@ -2,8 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  CircuitBoard, Plus, Upload, Database, FolderOpen,
-  Settings, LogOut, Bug, Shield, Factory, Award,
+  CircuitBoard, Plus, Upload, FolderOpen,
+  Settings, LogOut,
   ChevronRight, Zap, Clock, Search,
   Send, Bot
 } from "lucide-react";
@@ -25,13 +25,8 @@ const SCALE_COLORS: Record<string, string> = {
 };
 
 const NAV_ITEMS = [
-  { icon: FolderOpen, label: "Projects", active: true },
-  { icon: Upload, label: "Upload Image" },
-  { icon: Database, label: "Components" },
-  { icon: Bug, label: "Debug Assistant" },
-  { icon: Shield, label: "Compliance" },
-  { icon: Factory, label: "Manufacturing" },
-  { icon: Award, label: "Certifications" },
+  { icon: FolderOpen, label: "Projects", route: "/dashboard", active: true },
+  { icon: Upload, label: "Upload Image", route: "/upload" },
 ];
 
 type Project = {
@@ -149,7 +144,7 @@ export default function Dashboard() {
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors mb-0.5 ${
                 item.active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground hover:bg-secondary"
               }`}
-              onClick={() => { if (item.label === "Upload Image") navigate("/upload"); }}
+              onClick={() => navigate(item.route)}
             >
               <item.icon className="h-4 w-4" />
               {item.label}
