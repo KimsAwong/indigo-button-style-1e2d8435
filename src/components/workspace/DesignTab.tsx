@@ -1,5 +1,7 @@
-import { CircuitBoard, Zap, Cpu, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { CircuitBoard, Zap, Cpu, AlertTriangle, CheckCircle2, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { generateCircuitPDF } from "@/lib/generate-circuit-pdf";
+import { toast } from "sonner";
 
 type Props = {
   project: any;
@@ -100,7 +102,17 @@ export default function DesignTab({ project, requirements, onStatusChange }: Pro
       )}
 
       {/* Status Controls */}
-      <div className="flex gap-3">
+      <div className="flex gap-3 flex-wrap">
+        <Button
+          variant="outline"
+          onClick={() => {
+            generateCircuitPDF(project, analysis);
+            toast.success("PDF downloaded");
+          }}
+          className="gap-1.5"
+        >
+          <FileDown className="h-4 w-4" /> Download Circuit PDF
+        </Button>
         {project.status === "designing" && (
           <Button onClick={() => onStatusChange("simulating")} className="glow-primary">
             Move to Simulation →
