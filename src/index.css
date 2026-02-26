@@ -122,4 +122,69 @@
   .bg-scale-large { background-color: hsl(0 84% 60%); }
   .bg-scale-extreme { background-color: hsl(258 90% 66%); }
   .bg-scale-critical { background-color: hsl(0 0% 100%); }
+
+  /* Simulation results markdown styling */
+  .simulation-results h1,
+  .simulation-results h2,
+  .simulation-results h3,
+  .simulation-results h4 {
+    @apply font-semibold text-foreground mt-6 mb-3;
+  }
+  .simulation-results h1 { @apply text-xl; }
+  .simulation-results h2 { @apply text-lg border-b border-border pb-2; }
+  .simulation-results h3 { @apply text-base; }
+  .simulation-results h4 { @apply text-sm text-muted-foreground; }
+
+  .simulation-results p {
+    @apply mb-3 leading-relaxed text-muted-foreground;
+  }
+
+  .simulation-results strong {
+    @apply text-foreground font-semibold;
+  }
+
+  .simulation-results ul,
+  .simulation-results ol {
+    @apply mb-4 pl-5 space-y-1.5 text-muted-foreground;
+  }
+  .simulation-results ul { @apply list-disc; }
+  .simulation-results ol { @apply list-decimal; }
+  .simulation-results li { @apply leading-relaxed; }
+
+  .simulation-results table {
+    @apply w-full border-collapse rounded-lg overflow-hidden mb-5;
+  }
+  .simulation-results thead {
+    @apply bg-secondary;
+  }
+  .simulation-results th {
+    @apply px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border;
+  }
+  .simulation-results td {
+    @apply px-4 py-2.5 text-sm border-b border-border;
+  }
+  .simulation-results tbody tr:hover {
+    background-color: hsl(var(--muted) / 0.5);
+  }
+  .simulation-results tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .simulation-results code {
+    @apply bg-secondary text-primary px-1.5 py-0.5 rounded text-xs font-mono;
+  }
+  .simulation-results pre {
+    @apply bg-secondary rounded-lg p-4 mb-4 overflow-x-auto;
+  }
+  .simulation-results pre code {
+    @apply bg-transparent p-0;
+  }
+
+  .simulation-results blockquote {
+    @apply border-l-2 border-primary pl-4 my-4 text-muted-foreground italic;
+  }
+
+  .simulation-results hr {
+    @apply border-border my-6;
+  }
 }
