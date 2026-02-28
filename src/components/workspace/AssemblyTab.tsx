@@ -200,7 +200,7 @@ export default function AssemblyTab({ project, requirements }: Props) {
               </div>
             )}
             {mfgData && (
-              <div className="prose prose-sm prose-invert max-w-none text-sm text-foreground">
+              <div className="assembly-guide max-w-none text-sm text-foreground">
                 <ReactMarkdown>{mfgData}</ReactMarkdown>
               </div>
             )}

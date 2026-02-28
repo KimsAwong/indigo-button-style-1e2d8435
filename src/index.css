@@ -187,4 +187,85 @@
   .simulation-results hr {
     @apply border-border my-6;
   }
+
+  /* Assembly guide markdown styling */
+  .assembly-guide h1,
+  .assembly-guide h2,
+  .assembly-guide h3,
+  .assembly-guide h4 {
+    @apply font-semibold text-foreground;
+  }
+  .assembly-guide h1 { @apply text-xl mt-8 mb-4; }
+  .assembly-guide h2 { @apply text-lg mt-8 mb-4 border-b border-border pb-2; }
+  .assembly-guide h3 { @apply text-base mt-6 mb-3 text-primary; }
+  .assembly-guide h4 { @apply text-sm mt-4 mb-2 text-muted-foreground uppercase tracking-wide; }
+
+  .assembly-guide p {
+    @apply mb-4 leading-relaxed text-muted-foreground;
+  }
+
+  .assembly-guide strong {
+    @apply text-foreground font-semibold;
+  }
+
+  .assembly-guide em {
+    @apply text-muted-foreground;
+  }
+
+  .assembly-guide ul,
+  .assembly-guide ol {
+    @apply mb-5 pl-5 space-y-2 text-muted-foreground;
+  }
+  .assembly-guide ul { @apply list-disc; }
+  .assembly-guide ol { @apply list-decimal; }
+  .assembly-guide li { @apply leading-relaxed; }
+  .assembly-guide li strong { @apply text-foreground; }
+
+  .assembly-guide table {
+    @apply w-full border-collapse rounded-lg overflow-hidden mb-6 text-sm;
+  }
+  .assembly-guide thead {
+    @apply bg-secondary;
+  }
+  .assembly-guide th {
+    @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border;
+  }
+  .assembly-guide td {
+    @apply px-4 py-3 border-b border-border/50 text-muted-foreground;
+  }
+  .assembly-guide tbody tr:hover {
+    background-color: hsl(var(--muted) / 0.5);
+  }
+  .assembly-guide tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .assembly-guide code {
+    @apply bg-secondary text-primary px-1.5 py-0.5 rounded text-xs font-mono;
+  }
+  .assembly-guide pre {
+    @apply bg-secondary rounded-lg p-4 mb-5 overflow-x-auto;
+  }
+  .assembly-guide pre code {
+    @apply bg-transparent p-0;
+  }
+
+  .assembly-guide blockquote {
+    @apply border-l-2 border-primary pl-4 my-5 text-muted-foreground italic;
+  }
+
+  .assembly-guide hr {
+    @apply border-border my-8;
+  }
+
+  /* Step blocks with verification/warning callouts */
+  .assembly-guide p:has(> strong:first-child) {
+    @apply mb-2;
+  }
+
+  /* Emoji-prefixed verification and warning lines */
+  .assembly-guide p:first-child,
+  .assembly-guide h3 + p {
+    @apply mt-0;
+  }
 }

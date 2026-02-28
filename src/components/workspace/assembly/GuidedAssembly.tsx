@@ -207,7 +207,7 @@ export default function GuidedAssembly({ project, requirements }: Props) {
                   </div>
                 )}
                 {hasGuide && (
-                  <div className="pt-4 prose prose-sm prose-invert max-w-none text-sm text-foreground">
+                  <div className="pt-4 assembly-guide max-w-none text-sm text-foreground">
                     <ReactMarkdown>{phaseGuides[phase.id]}</ReactMarkdown>
                   </div>
                 )}
