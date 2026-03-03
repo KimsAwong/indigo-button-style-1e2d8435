@@ -25,6 +25,7 @@ import PcbLayoutTab from "@/components/workspace/PcbLayoutTab";
 import AssemblyTab from "@/components/workspace/AssemblyTab";
 import DebugTab from "@/components/workspace/DebugTab";
 import ComplianceTab from "@/components/workspace/ComplianceTab";
+import ComponentsTab from "@/components/workspace/ComponentsTab";
 
 type Project = {
   id: string;
@@ -67,6 +68,7 @@ const SCALE_COLORS: Record<string, string> = {
 
 const TAB_ITEMS = [
   { value: "design", label: "Design", icon: Pencil },
+  { value: "components", label: "Components", icon: Cpu },
   { value: "simulate", label: "Simulate", icon: Activity },
   { value: "pcb", label: "PCB Layout", icon: Layout },
   { value: "assembly", label: "Assembly", icon: Wrench },
@@ -291,6 +293,9 @@ export default function ProjectWorkspace() {
           <div className="flex-1 overflow-y-auto">
             <TabsContent value="design" className="mt-0 h-full">
               <DesignTab project={project} requirements={requirements} onStatusChange={updateStatus} />
+            </TabsContent>
+            <TabsContent value="components" className="mt-0 h-full">
+              <ComponentsTab project={project} requirements={requirements} />
             </TabsContent>
             <TabsContent value="simulate" className="mt-0 h-full">
               <SimulateTab project={project} requirements={requirements} />
