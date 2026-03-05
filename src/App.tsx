@@ -11,6 +11,7 @@ import ProjectWorkspace from "./pages/ProjectWorkspace";
 import UploadPage from "./pages/UploadPage";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
+import PrototypeWidget from "./components/PrototypeNotice/PrototypeWidget";
 
 const queryClient = new QueryClient();
 
@@ -19,6 +20,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <PrototypeWidget />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Landing />} />
