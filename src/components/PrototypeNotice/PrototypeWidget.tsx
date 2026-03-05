@@ -21,8 +21,19 @@ export default function PrototypeWidget() {
     dismiss,
     silence,
     silenced,
+    setInteracting,
   } = usePrototypeReminder();
   const [showFeedback, setShowFeedback] = useState(false);
+
+  const openFeedback = () => {
+    setShowFeedback(true);
+    setInteracting(true);
+  };
+
+  const closeFeedback = () => {
+    setShowFeedback(false);
+    setInteracting(false);
+  };
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
@@ -68,7 +79,7 @@ export default function PrototypeWidget() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
                 >
-                  <FeedbackForm onBack={() => setShowFeedback(false)} />
+                  <FeedbackForm onBack={closeFeedback} />
                 </motion.div>
               ) : (
                 <motion.div
@@ -134,7 +145,7 @@ export default function PrototypeWidget() {
 
                   {/* Footer link */}
                   <button
-                    onClick={() => setShowFeedback(true)}
+                    onClick={openFeedback}
                     className="mt-3 w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
                   >
                     <MessageSquare className="h-3 w-3" />

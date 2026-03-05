@@ -54,10 +54,12 @@ export function usePrototypeReminder() {
   const [isOpen, setIsOpen] = useState(false);
   const [showSilenceOptions, setShowSilenceOptions] = useState(false);
   const [silenced, setSilenced] = useState(() => isSilenced());
+  const [interacting, setInteracting] = useState(false);
 
   const dismiss = useCallback(() => {
     setIsOpen(false);
     setShowSilenceOptions(false);
+    setInteracting(false);
   }, []);
 
   const silence = useCallback((duration: SilenceDuration) => {
@@ -65,6 +67,7 @@ export function usePrototypeReminder() {
     setSilenced(true);
     setIsOpen(false);
     setShowSilenceOptions(false);
+    setInteracting(false);
   }, []);
 
   // Initial popup after 10 seconds
@@ -78,19 +81,19 @@ export function usePrototypeReminder() {
   useEffect(() => {
     if (silenced) return;
     const interval = setInterval(() => {
-      if (!isSilenced()) {
+      if (!isSilenced() && !interacting) {
         setIsOpen(true);
       }
     }, REMINDER_INTERVAL);
     return () => clearInterval(interval);
-  }, [silenced]);
+  }, [silenced, interacting]);
 
-  // Auto-dismiss after 10 seconds
+  // Auto-dismiss after 10 seconds (skip when interacting)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || interacting) return;
     const timeout = setTimeout(() => setIsOpen(false), AUTO_DISMISS_DELAY);
     return () => clearTimeout(timeout);
-  }, [isOpen]);
+  }, [isOpen, interacting]);
 
   return {
     isOpen,
@@ -100,5 +103,7 @@ export function usePrototypeReminder() {
     dismiss,
     silence,
     silenced,
+    interacting,
+    setInteracting,
   };
 }
