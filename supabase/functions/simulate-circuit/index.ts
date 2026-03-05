@@ -87,7 +87,7 @@ Present stress tables with margin calculations.`,
 Present statistical data tables and distribution descriptions.`,
     };
 
-    const systemPrompt = `You are ACDE Simulation Engine, an expert circuit simulation AI that performs rigorous, physics-based analysis of electronic circuits.
+    const systemPrompt = `You are CoPilot Simulation Engine, an expert circuit simulation AI that performs rigorous, physics-based analysis of electronic circuits.
 
 CRITICAL RULES:
 1. Use REAL physics equations - Ohm's law, Kirchhoff's laws, semiconductor equations, thermal models

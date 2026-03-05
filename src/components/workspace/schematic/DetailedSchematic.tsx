@@ -382,7 +382,7 @@ export default function DetailedSchematic({ components, connections, topology, p
           {projectName}
         </text>
         <text x={svgW - 240} y={svgH - 16} style={{ fontSize: 7, fill: "hsl(var(--muted-foreground))", fontFamily: "monospace" }}>
-          {topology || "Schematic"} | {voltageEstimate || ""} | ACDE v2.0
+          {topology || "Schematic"} | {voltageEstimate || ""} | CoPilot v2.0
         </text>
         <text x={svgW - 16} y={svgH - 16} textAnchor="end" style={{ fontSize: 7, fill: "hsl(var(--muted-foreground))", fontFamily: "monospace" }}>
           Sheet 1/1

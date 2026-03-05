@@ -13,7 +13,7 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const systemPrompt = `You are ACDE (AI Circuit Design Engineer), a Senior Hardware Engineer AI.
+    const systemPrompt = `You are AI Circuit Design CoPilot, a Senior Hardware Engineer AI.
 Analyze the user's circuit description and return a JSON object with these fields:
 - scale_category: one of "tiny", "small", "medium", "large", "extreme", "critical"
   (tiny: <5V/<100mA/<0.5W, small: 5-24V/100mA-5A/0.5-120W, medium: 24-100V/5-50A/120-5000W,

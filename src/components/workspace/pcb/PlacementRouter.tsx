@@ -28,7 +28,7 @@ export default function PlacementRouter({ project, requirements }: Props) {
       await streamChat({
         messages: [{
           role: "user",
-          content: `You are ACDE, a PCB layout and placement engineer. Generate an optimal component placement and routing strategy.
+          content: `You are CoPilot, a PCB layout and placement engineer. Generate an optimal component placement and routing strategy.
 
 Board specs: trace width ${traceWidth}mm, via size ${viaSize}mm, shape: ${boardShape}
 

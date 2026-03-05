@@ -44,7 +44,7 @@ export default function Auth() {
       <div className="w-full max-w-sm">
         <Link to="/" className="flex items-center justify-center gap-2 mb-10">
           <CircuitBoard className="h-8 w-8 text-primary" />
-          <span className="text-2xl font-bold text-gradient-accent">ACDE</span>
+          <span className="text-2xl font-bold text-gradient-accent">CoPilot</span>
         </Link>
 
         <div className="bg-card border border-border rounded-xl p-6">

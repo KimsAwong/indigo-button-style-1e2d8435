@@ -57,7 +57,7 @@ function header(doc: jsPDF, projectName: string) {
   doc.setTextColor(...C.white);
   doc.setFontSize(18);
   doc.setFont("helvetica", "bold");
-  doc.text("ACDE — Complete Build Package", 14, 15);
+  doc.text("AI Circuit Design CoPilot — Complete Build Package", 14, 15);
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");
   doc.text(projectName, 14, 23);
@@ -270,7 +270,7 @@ function drawSchematicPage(doc: jsPDF, a: AnalysisData, projectName: string) {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(5);
   doc.setTextColor(...C.muted);
-  doc.text(`${a.topology || "Circuit"} | ${a.voltage_estimate || ""} | ACDE`, 134, 278);
+  doc.text(`${a.topology || "Circuit"} | ${a.voltage_estimate || ""} | CoPilot`, 134, 278);
 }
 
 function drawBlockDiagramPage(doc: jsPDF, a: AnalysisData, projectName: string) {
@@ -673,7 +673,7 @@ export function generateCircuitPDF(
     doc.rect(0, 290, 210, 7, "F");
     doc.setFontSize(7);
     doc.setTextColor(...C.muted);
-    doc.text("ACDE — AI Circuit Design Engineer | Complete Build Package", 14, 294);
+    doc.text("AI Circuit Design CoPilot | Complete Build Package", 14, 294);
     doc.text(`Page ${p} of ${pages}`, 196, 294, { align: "right" });
   }
 

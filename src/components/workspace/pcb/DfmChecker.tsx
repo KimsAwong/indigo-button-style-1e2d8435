@@ -24,7 +24,7 @@ export default function DfmChecker({ project, requirements }: Props) {
       await streamChat({
         messages: [{
           role: "user",
-          content: `You are ACDE, a DFM/DFA/DFT expert engineer. Perform a comprehensive Design for Manufacturing analysis on this circuit.
+          content: `You are CoPilot, a DFM/DFA/DFT expert engineer. Perform a comprehensive Design for Manufacturing analysis on this circuit.
 
 Analyze and report in this EXACT structure:
 

@@ -48,7 +48,7 @@ export default function Landing() {
           <Link to="/" className="flex items-center gap-2">
             <CircuitBoard className="h-7 w-7 text-primary" />
             <span className="text-xl font-bold tracking-tight">
-              <span className="text-gradient-accent">ACDE</span>
+              <span className="text-gradient-accent">CoPilot</span>
             </span>
           </Link>
           <div className="hidden md:flex items-center gap-8">
@@ -141,7 +141,7 @@ export default function Landing() {
           >
             <h2 className="text-3xl md:text-4xl font-bold mb-4">Every Scale. Every Industry.</h2>
             <p className="text-muted-foreground max-w-xl mx-auto">
-              From milliwatts to megawatts, ACDE scales its intelligence, safety, and guidance.
+              From milliwatts to megawatts, CoPilot scales its intelligence, safety, and guidance.
             </p>
           </motion.div>
 
@@ -295,10 +295,10 @@ export default function Landing() {
         <div className="container mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <CircuitBoard className="h-5 w-5 text-primary" />
-            <span className="font-semibold text-sm">ACDE</span>
-            <span className="text-xs text-muted-foreground">AI Circuit Design Engineer</span>
+            <span className="font-semibold text-sm">CoPilot</span>
+            <span className="text-xs text-muted-foreground">AI Circuit Design CoPilot</span>
           </div>
-          <p className="text-xs text-muted-foreground">© 2026 ACDE. All rights reserved.</p>
+          <p className="text-xs text-muted-foreground">© 2026 AI Circuit Design CoPilot. All rights reserved.</p>
         </div>
       </footer>
     </div>

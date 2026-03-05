@@ -30,7 +30,7 @@ export default function DebugTab({ project }: Props) {
       await streamChat({
         messages: [
           { role: "user", content: context },
-          { role: "user", content: `You are ACDE, an expert hardware debugging AI. The user is reporting an issue with their circuit. Provide a structured diagnosis with: 1) Likely root causes (ranked by probability), 2) Diagnostic steps to isolate the problem, 3) Recommended fixes, 4) Safety warnings if applicable. Be specific and actionable.\n\nIssue: ${text}` },
+          { role: "user", content: `You are CoPilot, an expert hardware debugging AI. The user is reporting an issue with their circuit. Provide a structured diagnosis with: 1) Likely root causes (ranked by probability), 2) Diagnostic steps to isolate the problem, 3) Recommended fixes, 4) Safety warnings if applicable. Be specific and actionable.\n\nIssue: ${text}` },
         ],
         onDelta: (chunk) => setDiagnosis((prev) => prev + chunk),
         onDone: () => setLoading(false),

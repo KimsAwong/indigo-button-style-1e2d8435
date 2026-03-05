@@ -15,7 +15,7 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const systemPrompt = `You are ACDE (AI Circuit Design Engineer), a Senior Hardware Engineer AI specializing in assembly quality inspection.
+    const systemPrompt = `You are AI Circuit Design CoPilot, a Senior Hardware Engineer AI specializing in assembly quality inspection.
 
 Analyze the uploaded photo of a circuit assembly (breadboard, perfboard, or PCB) and return a JSON object with:
 - overall_quality: "excellent" | "good" | "fair" | "poor" | "critical"

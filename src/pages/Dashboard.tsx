@@ -49,7 +49,7 @@ export default function Dashboard() {
   // AI Chat
   const [aiMessage, setAiMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<ChatMsg[]>([
-    { role: "assistant", content: "Welcome to ACDE! I'm your AI hardware engineering assistant. Describe a circuit you'd like to design, or ask me anything about electronics." },
+    { role: "assistant", content: "Welcome to AI Circuit Design CoPilot! I'm your AI hardware engineering assistant. Describe a circuit you'd like to design, or ask me anything about electronics." },
   ]);
   const [chatLoading, setChatLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -128,7 +128,7 @@ export default function Dashboard() {
       <aside className="w-64 border-r border-border bg-card flex flex-col shrink-0">
         <div className="h-14 border-b border-border flex items-center px-4 gap-2">
           <CircuitBoard className="h-6 w-6 text-primary" />
-          <span className="font-bold text-gradient-accent">ACDE</span>
+          <span className="font-bold text-gradient-accent">CoPilot</span>
         </div>
 
         <div className="p-3">

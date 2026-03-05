@@ -39,7 +39,7 @@ export default function ComplianceTab({ project, requirements }: Props) {
         messages: [
           {
             role: "user",
-            content: `You are ACDE, a regulatory compliance AI for electronics. Generate a detailed compliance analysis for this circuit design.
+            content: `You are CoPilot, a regulatory compliance AI for electronics. Generate a detailed compliance analysis for this circuit design.
 
 ${standardPrompt}
 
