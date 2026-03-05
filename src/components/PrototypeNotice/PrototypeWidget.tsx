@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FlaskConical, X, BellOff, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePrototypeReminder, type SilenceDuration } from "./usePrototypeReminder";
+import FeedbackForm from "./FeedbackForm";
 
 const SILENCE_OPTIONS: { label: string; value: SilenceDuration }[] = [
   { label: "30 minutes", value: "30min" },
@@ -20,6 +22,7 @@ export default function PrototypeWidget() {
     silence,
     silenced,
   } = usePrototypeReminder();
+  const [showFeedback, setShowFeedback] = useState(false);
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
@@ -56,71 +59,90 @@ export default function PrototypeWidget() {
               </span>
             </div>
 
-            {/* Body */}
-            <p className="text-xs leading-relaxed text-muted-foreground mb-4">
-              <strong className="text-foreground">AI Circuit Designer</strong> is currently in an
-              early prototype stage and under active development. Some features
-              may be incomplete, experimental, or subject to change.
-            </p>
-            <p className="text-xs text-muted-foreground mb-5">
-              Your feedback helps us improve the platform.
-            </p>
-
-            {/* Silence options */}
-            <AnimatePresence>
-              {showSilenceOptions && (
+            {/* Content: Notice or Feedback Form */}
+            <AnimatePresence mode="wait">
+              {showFeedback ? (
                 <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="overflow-hidden mb-4"
+                  key="feedback"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
                 >
-                  <p className="text-[11px] font-medium text-muted-foreground mb-2">
-                    Silence reminders for:
+                  <FeedbackForm onBack={() => setShowFeedback(false)} />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="notice"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                >
+                  {/* Body */}
+                  <p className="text-xs leading-relaxed text-muted-foreground mb-4">
+                    <strong className="text-foreground">AI Circuit Designer</strong> is currently in an
+                    early prototype stage and under active development. Some features
+                    may be incomplete, experimental, or subject to change.
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {SILENCE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        onClick={() => silence(opt.value)}
-                        className="text-xs rounded-md border border-border bg-secondary px-3 py-1.5 text-secondary-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+                  <p className="text-xs text-muted-foreground mb-5">
+                    Your feedback helps us improve the platform.
+                  </p>
+
+                  {/* Silence options */}
+                  <AnimatePresence>
+                    {showSilenceOptions && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden mb-4"
                       >
-                        {opt.label}
-                      </button>
-                    ))}
+                        <p className="text-[11px] font-medium text-muted-foreground mb-2">
+                          Silence reminders for:
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {SILENCE_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              onClick={() => silence(opt.value)}
+                              className="text-xs rounded-md border border-border bg-secondary px-3 py-1.5 text-secondary-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Actions */}
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" className="text-xs h-8 flex-1" onClick={dismiss}>
+                      Got it
+                    </Button>
+                    {!showSilenceOptions && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs h-8 flex-1 gap-1.5"
+                        onClick={() => setShowSilenceOptions(true)}
+                      >
+                        <BellOff className="h-3 w-3" />
+                        Silence
+                      </Button>
+                    )}
                   </div>
+
+                  {/* Footer link */}
+                  <button
+                    onClick={() => setShowFeedback(true)}
+                    className="mt-3 w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                    Send Feedback
+                  </button>
                 </motion.div>
               )}
             </AnimatePresence>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2">
-              <Button size="sm" className="text-xs h-8 flex-1" onClick={dismiss}>
-                Got it
-              </Button>
-              {!showSilenceOptions && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-xs h-8 flex-1 gap-1.5"
-                  onClick={() => setShowSilenceOptions(true)}
-                >
-                  <BellOff className="h-3 w-3" />
-                  Silence
-                </Button>
-              )}
-            </div>
-
-            {/* Footer link */}
-            <a
-              href="https://github.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <MessageSquare className="h-3 w-3" />
-              Send Feedback / View Progress
-            </a>
           </motion.div>
         )}
       </AnimatePresence>
