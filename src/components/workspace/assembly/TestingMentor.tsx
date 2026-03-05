@@ -68,7 +68,7 @@ export default function TestingMentor({ project, requirements }: Props) {
         messages: [
           {
             role: "user",
-            content: `You are ACDE, a senior hardware engineer AI mentor in Testing Mode. Generate a comprehensive measurement and testing guide for this circuit. Include:
+            content: `You are CoPilot, a senior hardware engineer AI mentor in Testing Mode. Generate a comprehensive measurement and testing guide for this circuit. Include:
 
 1. **Pre-Power Safety Checklist** specific to this circuit
 2. **First Power-Up Protocol** with current-limited supply settings, expected readings

@@ -54,7 +54,7 @@ export default function StackupDesigner({ project, requirements }: Props) {
       await streamChat({
         messages: [{
           role: "user",
-          content: `You are ACDE, a senior PCB stackup engineer. Design a detailed PCB layer stackup for this circuit.
+          content: `You are CoPilot, a senior PCB stackup engineer. Design a detailed PCB layer stackup for this circuit.
 
 Board specifications:
 - Layers: ${layers}

@@ -36,7 +36,7 @@ export default function DeratingAnalyzer({ project, requirements }: Props) {
       await streamChat({
         messages: [{
           role: "user",
-          content: `You are ACDE, a reliability and derating engineer. Perform a comprehensive derating analysis for:
+          content: `You are CoPilot, a reliability and derating engineer. Perform a comprehensive derating analysis for:
 
 **Component:** ${partNumber}
 **Ambient Temperature:** ${ambientTemp}°C

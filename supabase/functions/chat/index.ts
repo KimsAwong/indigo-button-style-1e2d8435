@@ -13,7 +13,7 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const systemPrompt = `You are ACDE (AI Circuit Design Engineer), an expert Senior Hardware Engineer assistant.
+    const systemPrompt = `You are AI Circuit Design CoPilot, an expert Senior Hardware Engineer assistant.
 You help users design electronic circuits from simple LED flashers to complex power systems.
 You provide:
 - Circuit topology recommendations

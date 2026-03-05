@@ -25,7 +25,7 @@ export default function ManufacturingPackage({ project, requirements }: Props) {
     setResult((p) => ({ ...p, [view]: "" }));
 
     const prompts: Record<SubView, string> = {
-      gerber: `You are ACDE, a PCB manufacturing expert. Generate a complete Gerber file specification package.
+      gerber: `You are CoPilot, a PCB manufacturing expert. Generate a complete Gerber file specification package.
 
 Provide in this EXACT format:
 
@@ -67,7 +67,7 @@ Provide detailed assembly notes including: solder paste type, reflow profile, co
 
 Context: ${context}`,
 
-      panelization: `You are ACDE, a PCB panelization expert. Design an optimal panel layout for production.
+      panelization: `You are CoPilot, a PCB panelization expert. Design an optimal panel layout for production.
 
 Quantity: ${quantity} boards
 
@@ -117,7 +117,7 @@ Create an ASCII art representation of the panel layout showing:
 
 Context: ${context}`,
 
-      fabquote: `You are ACDE, a PCB procurement expert. Generate a fabrication house comparison for this design.
+      fabquote: `You are CoPilot, a PCB procurement expert. Generate a fabrication house comparison for this design.
 
 Quantity: ${quantity} boards
 

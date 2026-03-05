@@ -39,7 +39,7 @@ export default function SubstitutionEngine({ project, requirements }: Props) {
       await streamChat({
         messages: [{
           role: "user",
-          content: `You are ACDE, a component substitution expert. Find intelligent substitutes for:
+          content: `You are CoPilot, a component substitution expert. Find intelligent substitutes for:
 
 **Original Part:** ${originalPart}
 **Reason for substitution:** ${reasonLabel}

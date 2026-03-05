@@ -42,7 +42,7 @@ export default function AssemblyTab({ project, requirements }: Props) {
     try {
       await streamChat({
         messages: [
-          { role: "user", content: `You are ACDE, a hardware engineer AI. Generate a detailed Bill of Materials (BOM) for this circuit. Return ONLY a JSON array of objects with fields: name, value, package_type, quantity, estimated_cost (string with currency), supplier (e.g. Mouser, DigiKey, LCSC), supplier_url (real URL), alternatives (string of alternative parts). Be realistic with pricing.\n\nContext: ${context}` },
+          { role: "user", content: `You are CoPilot, a hardware engineer AI. Generate a detailed Bill of Materials (BOM) for this circuit. Return ONLY a JSON array of objects with fields: name, value, package_type, quantity, estimated_cost (string with currency), supplier (e.g. Mouser, DigiKey, LCSC), supplier_url (real URL), alternatives (string of alternative parts). Be realistic with pricing.\n\nContext: ${context}` },
         ],
         onDelta: (chunk) => { raw += chunk; },
         onDone: () => {
@@ -70,7 +70,7 @@ export default function AssemblyTab({ project, requirements }: Props) {
     try {
       await streamChat({
         messages: [
-          { role: "user", content: `You are ACDE. Generate manufacturing preparation data for this circuit. Include: 1) Gerber file layer descriptions and specifications, 2) Pick-and-place file format (CSV) with component positions, 3) Manufacturing notes (board thickness, surface finish, solder mask color), 4) Assembly checklist, 5) Quality control test points. Format as structured markdown.\n\nContext: ${context}` },
+          { role: "user", content: `You are CoPilot. Generate manufacturing preparation data for this circuit. Include: 1) Gerber file layer descriptions and specifications, 2) Pick-and-place file format (CSV) with component positions, 3) Manufacturing notes (board thickness, surface finish, solder mask color), 4) Assembly checklist, 5) Quality control test points. Format as structured markdown.\n\nContext: ${context}` },
         ],
         onDelta: (chunk) => setMfgData((p) => p + chunk),
         onDone: () => setMfgLoading(false),

@@ -127,7 +127,7 @@ export default function GuidedAssembly({ project, requirements }: Props) {
     try {
       await streamChat({
         messages: [
-          { role: "user", content: `You are ACDE, a senior hardware engineer AI mentor. ${phase.prompt}\n\nProject context: ${context}` },
+          { role: "user", content: `You are CoPilot, a senior hardware engineer AI mentor. ${phase.prompt}\n\nProject context: ${context}` },
         ],
         onDelta: (chunk) => setPhaseGuides((prev) => ({ ...prev, [phase.id]: (prev[phase.id] || "") + chunk })),
         onDone: () => setLoadingPhase(null),

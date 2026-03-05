@@ -57,7 +57,7 @@ export default function PartSelector({ project, requirements }: Props) {
       await streamChat({
         messages: [{
           role: "user",
-          content: `You are ACDE, a senior component engineer with deep knowledge of electronic parts. Perform multi-variable optimization to select the best ${COMPONENT_TYPES.find(c => c.value === componentType)?.label} for this circuit.
+          content: `You are CoPilot, a senior component engineer with deep knowledge of electronic parts. Perform multi-variable optimization to select the best ${COMPONENT_TYPES.find(c => c.value === componentType)?.label} for this circuit.
 
 Optimization goal: ${OPTIMIZATION_GOALS.find(o => o.value === optimization)?.label}
 ${customReq ? `Additional requirements: ${customReq}` : ""}
