@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FlaskConical, X, BellOff, MessageSquare } from "lucide-react";
+import { FlaskConical, X, BellOff, MessageSquare, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePrototypeReminder, type SilenceDuration } from "./usePrototypeReminder";
 import FeedbackForm from "./FeedbackForm";
