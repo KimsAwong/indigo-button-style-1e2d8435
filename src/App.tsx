@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import NewProject from "./pages/NewProject";
 import ProjectWorkspace from "./pages/ProjectWorkspace";
 import UploadPage from "./pages/UploadPage";
+import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PrototypeWidget from "./components/PrototypeNotice/PrototypeWidget";
