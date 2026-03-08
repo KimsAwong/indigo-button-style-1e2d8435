@@ -76,6 +76,45 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          created_at: string
+          display_name: string | null
+          email_notifications: boolean
+          id: string
+          push_notifications: boolean
+          theme: string
+          updated_at: string
+          weekly_digest: boolean
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          display_name?: string | null
+          email_notifications?: boolean
+          id: string
+          push_notifications?: boolean
+          theme?: string
+          updated_at?: string
+          weekly_digest?: boolean
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          display_name?: string | null
+          email_notifications?: boolean
+          id?: string
+          push_notifications?: boolean
+          theme?: string
+          updated_at?: string
+          weekly_digest?: boolean
+        }
+        Relationships: []
+      }
       project_requirements: {
         Row: {
           ai_analysis: Json | null
