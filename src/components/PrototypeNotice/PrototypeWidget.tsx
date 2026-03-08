@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FlaskConical, X, BellOff, MessageSquare } from "lucide-react";
+import { FlaskConical, X, BellOff, MessageSquare, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePrototypeReminder, type SilenceDuration } from "./usePrototypeReminder";
 import FeedbackForm from "./FeedbackForm";
@@ -143,14 +143,26 @@ export default function PrototypeWidget() {
                     )}
                   </div>
 
-                  {/* Footer link */}
-                  <button
-                    onClick={openFeedback}
-                    className="mt-3 w-full flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <MessageSquare className="h-3 w-3" />
-                    Send Feedback
-                  </button>
+                  {/* Footer links */}
+                  <div className="mt-3 flex items-center justify-center gap-3">
+                    <button
+                      onClick={openFeedback}
+                      className="flex items-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <MessageSquare className="h-3 w-3" />
+                      Send Feedback
+                    </button>
+                    <span className="text-border">|</span>
+                    <a
+                      href="https://github.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      View Progress
+                    </a>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
