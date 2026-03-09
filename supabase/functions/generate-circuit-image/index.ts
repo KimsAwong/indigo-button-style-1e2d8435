@@ -5,46 +5,131 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+function buildDetailedPrompt(payload: any): string {
+  const {
+    components = [],
+    connections = [],
+    topology = "",
+    projectName = "Circuit",
+    voltageEstimate = "",
+    powerEstimate = "",
+    keyComponents = [],
+    topologySuggestions = [],
+    functionalBlocks = [],
+    designNotes = [],
+    safetyWarnings = [],
+    operatingConditions = {},
+    pinouts = [],
+    netlist = [],
+  } = payload;
+
+  // Build rich component descriptions with values, packages, and pins
+  const componentDescriptions = components.length > 0
+    ? components.map((c: any) => {
+        let desc = c.name || c.type || "Unknown";
+        if (c.reference) desc = `${c.reference}: ${desc}`;
+        if (c.value) desc += ` (${c.value})`;
+        if (c.package) desc += ` [${c.package}]`;
+        if (c.pins && Array.isArray(c.pins)) desc += ` pins: ${c.pins.join(", ")}`;
+        return desc;
+      }).join("\n  - ")
+    : keyComponents.map((k: any) => typeof k === "string" ? k : k.name || JSON.stringify(k)).join("\n  - ");
+
+  // Build connection/net descriptions
+  const connectionDescriptions = connections.length > 0
+    ? connections.slice(0, 30).map((c: any) => {
+        let desc = `${c.from} → ${c.to}`;
+        if (c.net_name) desc += ` [net: ${c.net_name}]`;
+        if (c.type) desc += ` (${c.type})`;
+        return desc;
+      }).join("\n  - ")
+    : "";
+
+  // Build netlist if available (more precise than connections)
+  const netlistDescription = netlist.length > 0
+    ? netlist.slice(0, 20).map((n: any) => {
+        if (typeof n === "string") return n;
+        return `${n.net || n.name}: ${(n.pins || n.nodes || []).join(", ")}`;
+      }).join("\n  - ")
+    : "";
+
+  // Build functional block descriptions
+  const blockDescriptions = functionalBlocks.length > 0
+    ? functionalBlocks.map((b: any) => {
+        if (typeof b === "string") return b;
+        return `${b.name || b.block}: ${b.description || b.components?.join(", ") || ""}`;
+      }).join("\n  - ")
+    : "";
+
+  // Topology details
+  const topologyDetail = topology
+    || (topologySuggestions.length > 0
+        ? (typeof topologySuggestions[0] === "string"
+            ? topologySuggestions[0]
+            : topologySuggestions[0]?.name + (topologySuggestions[0]?.description ? ` — ${topologySuggestions[0].description}` : ""))
+        : "");
+
+  // Operating conditions
+  const opConditions = Object.entries(operatingConditions)
+    .filter(([_, v]) => v)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(", ");
+
+  return `You are an expert electronics engineer and technical illustrator. Generate a PRECISE, ACCURATE electronic circuit schematic diagram.
+
+CIRCUIT: "${projectName}"
+${topologyDetail ? `TOPOLOGY: ${topologyDetail}` : ""}
+${voltageEstimate ? `OPERATING VOLTAGE: ${voltageEstimate}` : ""}
+${powerEstimate ? `POWER RATING: ${powerEstimate}` : ""}
+${opConditions ? `CONDITIONS: ${opConditions}` : ""}
+
+COMPONENTS (draw each one with correct symbol and label):
+  - ${componentDescriptions || "Derive appropriate components from the topology"}
+
+${connectionDescriptions ? `CONNECTIONS (wire these exactly as specified):
+  - ${connectionDescriptions}` : ""}
+
+${netlistDescription ? `NETLIST (use these net names on the schematic):
+  - ${netlistDescription}` : ""}
+
+${blockDescriptions ? `FUNCTIONAL BLOCKS (group components accordingly):
+  - ${blockDescriptions}` : ""}
+
+${designNotes.length > 0 ? `DESIGN NOTES:\n  - ${designNotes.join("\n  - ")}` : ""}
+
+CRITICAL ACCURACY REQUIREMENTS:
+1. Every listed component MUST appear in the schematic with its correct IEEE/IEC symbol:
+   - Resistors: zigzag (US) or rectangle (EU)
+   - Capacitors: two parallel plates (polarized with + mark if electrolytic)
+   - Inductors: coiled loops
+   - Diodes: triangle with bar (anode→cathode direction matters)
+   - MOSFETs: correct N-ch/P-ch symbol with gate, drain, source labeled
+   - Op-amps: triangle with +/- inputs
+   - Transformers: two coupled inductors with dot convention
+   - ICs: rectangle with labeled pin numbers and names
+2. Every listed connection MUST be drawn as a wire between the specified nodes
+3. Wire junctions (T-connections) MUST have a filled dot; crossovers without connection must NOT have a dot
+4. Power rails: VCC/VDD at TOP, GND at BOTTOM with standard ground symbol
+5. Signal flow: INPUT on LEFT, OUTPUT on RIGHT
+6. Use Manhattan routing (horizontal and vertical wires only, right-angle bends)
+7. Label every component with its reference designator (R1, C1, U1, etc.) AND its value
+8. Label important nets (VCC, GND, VOUT, etc.)
+9. Add a title block in the bottom-right: "${projectName}"
+10. NO artistic embellishments — this must look like a real EDA tool output (KiCad/Altium style)
+
+STYLE: Black lines on white background. Clean, high contrast. 2D flat schematic. Professional engineering quality. Consistent line weights. Text must be readable.`;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { components, connections, topology, projectName, voltageEstimate, powerEstimate, keyComponents } = await req.json();
+    const payload = await req.json();
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    // Build a detailed prompt for the image generation model
-    // Use keyComponents if components array is empty
-    const componentList = (components && components.length > 0)
-      ? components.map((c: any) => `${c.name}${c.value ? ` (${c.value})` : ""}`).join(", ")
-      : (keyComponents || []).join(", ");
-
-    const connectionList = (connections || [])
-      .slice(0, 15)
-      .map((c: any) => `${c.from} → ${c.to}${c.net_name ? ` [${c.net_name}]` : ""}`)
-      .join("; ");
-
-    const prompt = `Generate a professional, clean electronic circuit schematic diagram image. 
-The circuit is called "${projectName || "Circuit"}".
-Topology: ${topology || "power electronics circuit"}.
-${voltageEstimate ? `Operating voltage: ${voltageEstimate}.` : ""}
-${powerEstimate ? `Power rating: ${powerEstimate}.` : ""}
-
-Components to include: ${componentList || "MOSFETs, transformer, capacitors, inductors, controller IC"}.
-${connectionList ? `Key connections: ${connectionList}.` : ""}
-
-Style requirements:
-- Professional EDA-style schematic on a white background
-- Use standard IEEE/IEC circuit symbols (resistor zigzag, capacitor parallel plates, etc.)
-- Include component reference designators and values as labels
-- Show power rails (VCC/VDD at top, GND at bottom)
-- Manhattan-style routing (right-angle wires only)
-- Include a title block in the bottom-right corner with the project name
-- Clean, high contrast black lines on white background
-- Net labels on important connections
-- No 3D effects, keep it flat 2D schematic style`;
-
+    const prompt = buildDetailedPrompt(payload);
     console.log("Generating circuit image with prompt length:", prompt.length);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -54,7 +139,7 @@ Style requirements:
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash-image",
+        model: "google/gemini-3-pro-image-preview",
         messages: [
           { role: "user", content: prompt },
         ],
@@ -62,7 +147,6 @@ Style requirements:
       }),
     });
 
-    // Read response body as text first to handle errors
     const responseText = await response.text();
     console.log("AI gateway response status:", response.status);
     console.log("AI gateway response length:", responseText.length);
@@ -82,11 +166,10 @@ Style requirements:
       throw new Error(`AI gateway error: ${response.status}`);
     }
 
-    // Parse the response JSON
     let data;
     try {
       data = JSON.parse(responseText);
-    } catch (parseError) {
+    } catch {
       console.error("Failed to parse AI response:", responseText.substring(0, 500));
       throw new Error("Invalid JSON response from AI gateway");
     }
@@ -98,8 +181,7 @@ Style requirements:
     console.log("Parsed response - has image:", !!imageUrl, "text length:", textContent.length);
 
     if (!imageUrl) {
-      console.error("No image in response. Message keys:", message ? Object.keys(message) : "no message");
-      console.error("Full response structure:", JSON.stringify(data).substring(0, 1000));
+      console.error("No image in response. Full structure:", JSON.stringify(data).substring(0, 1000));
       throw new Error("AI did not generate an image");
     }
 
