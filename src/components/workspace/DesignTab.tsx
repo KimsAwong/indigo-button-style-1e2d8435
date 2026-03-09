@@ -158,10 +158,10 @@ export default function DesignTab({ project, requirements, onStatusChange }: Pro
               <Loader2 className="h-4 w-4 animate-spin" /> Generating PDF...
             </>
           ) : (
-            <>
+          <>
               <FileDown className="h-4 w-4" /> Download Build Package PDF
               {verificationResult?.overall_verdict === "PASS" && (
-                <CheckCircle2 className="h-3 w-3 text-green-500 ml-1" />
+                <CheckCircle2 className="h-3 w-3 text-accent ml-1" />
               )}
             </>
           )}
