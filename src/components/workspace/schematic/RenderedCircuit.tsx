@@ -58,7 +58,7 @@ type VerificationResult = {
 
 type UpgradeStep = "idle" | "generating" | "verifying" | "upgrading" | "done";
 
-export default function RenderedCircuit({ analysis, projectName }: Props) {
+export default function RenderedCircuit({ analysis, projectName, onImageGenerated, onVerificationComplete }: Props) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [description, setDescription] = useState("");
