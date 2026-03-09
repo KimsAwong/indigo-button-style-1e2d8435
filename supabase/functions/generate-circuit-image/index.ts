@@ -21,6 +21,8 @@ function buildDetailedPrompt(payload: any): string {
     operatingConditions = {},
     pinouts = [],
     netlist = [],
+    correctionInstructions = [],
+    previousImageUrl = "",
   } = payload;
 
   // Build rich component descriptions with values, packages, and pins
