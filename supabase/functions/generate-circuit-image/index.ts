@@ -99,6 +99,14 @@ ${blockDescriptions ? `FUNCTIONAL BLOCKS (group components accordingly):
 
 ${designNotes.length > 0 ? `DESIGN NOTES:\n  - ${designNotes.join("\n  - ")}` : ""}
 
+${correctionInstructions.length > 0 ? `
+!!! CRITICAL CORRECTIONS FROM PREVIOUS VERIFICATION !!!
+The previous rendering was verified and found to have these specific errors that MUST be fixed:
+${correctionInstructions.map((c: string, i: number) => `  ${i + 1}. ${c}`).join("\n")}
+
+You MUST address ALL of the above corrections. These are mandatory fixes from an engineering audit.
+` : ""}
+
 CRITICAL ACCURACY REQUIREMENTS:
 1. Every listed component MUST appear in the schematic with its correct IEEE/IEC symbol:
    - Resistors: zigzag (US) or rectangle (EU)
