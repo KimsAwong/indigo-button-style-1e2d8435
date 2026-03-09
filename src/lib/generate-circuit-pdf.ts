@@ -17,6 +17,9 @@ type AnalysisData = {
   suggestions?: string[];
   topology_suggestions?: any[];
   key_components?: string[];
+  functional_blocks?: any[];
+  design_notes?: string[];
+  operating_conditions?: Record<string, any>;
 };
 
 type ProjectData = {
@@ -28,15 +31,15 @@ type ProjectData = {
   industry_sectors?: string[] | null;
 };
 
-type SimulationData = {
-  type?: string;
-  results?: string;
-};
-
-type AssemblyData = {
-  bom?: { name: string; value: string; package_type: string; quantity: number; estimated_cost: string; supplier: string }[];
-  assemblySteps?: string[];
-  testingProtocol?: string;
+type VerificationResult = {
+  overall_score: number;
+  overall_verdict: "PASS" | "FAIL" | "PARTIAL";
+  summary: string;
+  component_checks?: { component: string; present: boolean; correct_symbol: boolean; correct_label: boolean; notes: string }[];
+  connection_checks?: { connection: string; present: boolean; correct_routing: boolean; notes: string }[];
+  style_checks?: Record<string, boolean>;
+  issues?: { severity: string; description: string }[];
+  recommendations?: string[];
 };
 
 const C = {
@@ -47,6 +50,7 @@ const C = {
   danger: [239, 68, 68] as [number, number, number],
   white: [255, 255, 255] as [number, number, number],
   accent: [34, 197, 94] as [number, number, number],
+  warning: [234, 179, 8] as [number, number, number],
 };
 
 function header(doc: jsPDF, projectName: string) {
@@ -101,7 +105,6 @@ function drawResistor(doc: jsPDF, x: number, y: number, label: string, value?: s
   doc.setDrawColor(...C.dark);
   doc.setLineWidth(0.3);
   doc.line(x - 8, y, x - 5, y);
-  // Zigzag
   const pts: [number, number][] = [[-5, 0], [-4, -2], [-2, 2], [0, -2], [2, 2], [4, -2], [5, 0]];
   for (let i = 0; i < pts.length - 1; i++) {
     doc.line(x + pts[i][0], y + pts[i][1], x + pts[i + 1][0], y + pts[i + 1][1]);
@@ -179,12 +182,10 @@ function drawSchematicPage(doc: jsPDF, a: AnalysisData, projectName: string) {
   doc.setFillColor(...C.primary);
   doc.rect(0, 20, 210, 1, "F");
 
-  // Draw border
   doc.setDrawColor(...C.muted);
   doc.setLineWidth(0.4);
   doc.rect(8, 25, 194, 258, "S");
 
-  // Grid pattern (dots)
   doc.setDrawColor(220, 220, 220);
   for (let gx = 18; gx < 196; gx += 10) {
     for (let gy = 35; gy < 275; gy += 10) {
@@ -200,7 +201,6 @@ function drawSchematicPage(doc: jsPDF, a: AnalysisData, projectName: string) {
     return;
   }
 
-  // Layout components in grid
   const cols = 4;
   const spacingX = 44;
   const spacingY = 35;
@@ -233,7 +233,6 @@ function drawSchematicPage(doc: jsPDF, a: AnalysisData, projectName: string) {
       default: drawIC(doc, cx, cy, comp.name); break;
     }
 
-    // Draw connection lines to next component
     if (i < components.length - 1 && col < cols - 1) {
       doc.setDrawColor(...C.muted);
       doc.setLineWidth(0.2);
@@ -241,13 +240,11 @@ function drawSchematicPage(doc: jsPDF, a: AnalysisData, projectName: string) {
     }
   });
 
-  // Draw connections from data
   const connections = a.connections || [];
   if (connections.length > 0) {
     doc.setDrawColor(...C.primary);
     doc.setLineWidth(0.3);
     connections.slice(0, 20).forEach((conn, i) => {
-      // Show net labels at bottom
       const ly = 265 - (i % 3) * 4;
       const lx = 15 + Math.floor(i / 3) * 50;
       if (lx < 190) {
@@ -258,7 +255,6 @@ function drawSchematicPage(doc: jsPDF, a: AnalysisData, projectName: string) {
     });
   }
 
-  // Title block
   doc.setFillColor(...C.light);
   doc.rect(130, 268, 72, 14, "F");
   doc.setDrawColor(...C.muted);
@@ -331,13 +327,11 @@ function drawBlockDiagramPage(doc: jsPDF, a: AnalysisData, projectName: string) 
       doc.setDrawColor(...C.primary);
       doc.setLineWidth(0.5);
       doc.line(bx + bw, by + bh / 2, bx + bw + gap, by + bh / 2);
-      // Arrow
       doc.setFillColor(...C.primary);
       doc.triangle(bx + bw + gap - 2, by + bh / 2 - 1.5, bx + bw + gap - 2, by + bh / 2 + 1.5, bx + bw + gap, by + bh / 2, "F");
     }
   });
 
-  // Control block below
   const cx = sx + Math.floor(blocks.length / 2) * (bw + gap);
   const cy = by + bh + 20;
   doc.setFillColor(...C.light);
@@ -354,16 +348,371 @@ function drawBlockDiagramPage(doc: jsPDF, a: AnalysisData, projectName: string) 
   doc.setTextColor(...C.muted);
   doc.text("MCU / Driver IC", cx + bw / 2, cy + 13, { align: "center" });
 
-  // Dashed line up
   doc.setDrawColor(...C.muted);
   doc.setLineDashPattern([1, 1], 0);
   doc.line(cx + bw / 2, cy, cx + bw / 2, by + bh);
   doc.setLineDashPattern([], 0);
 }
 
+// ======= AI RENDERED SCHEMATIC PAGE =======
+async function drawRenderedSchematicPage(doc: jsPDF, imageUrl: string, verification: VerificationResult | null, projectName: string): Promise<number> {
+  doc.addPage();
+  doc.setFillColor(...C.dark);
+  doc.rect(0, 0, 210, 20, "F");
+  doc.setTextColor(...C.white);
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.text("AI-Rendered Circuit Schematic", 14, 13);
+  doc.setFillColor(...C.primary);
+  doc.rect(0, 20, 210, 1, "F");
+
+  let y = 28;
+
+  // Verification badge
+  if (verification) {
+    const badgeColor = verification.overall_verdict === "PASS" ? C.accent :
+                       verification.overall_verdict === "PARTIAL" ? C.warning : C.danger;
+    doc.setFillColor(badgeColor[0], badgeColor[1], badgeColor[2]);
+    doc.roundedRect(14, y, 50, 8, 2, 2, "F");
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...C.white);
+    doc.text(`✓ VERIFIED: ${verification.overall_verdict}`, 16, y + 5.5);
+
+    doc.setFillColor(...C.light);
+    doc.roundedRect(68, y, 35, 8, 2, 2, "F");
+    doc.setTextColor(...C.dark);
+    doc.text(`Score: ${verification.overall_score}/100`, 70, y + 5.5);
+
+    y += 12;
+  }
+
+  // Embed image
+  try {
+    const response = await fetch(imageUrl);
+    const blob = await response.blob();
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
+
+    const imgWidth = 180;
+    const imgHeight = 120;
+    doc.addImage(dataUrl, "PNG", 15, y, imgWidth, imgHeight);
+    y += imgHeight + 8;
+  } catch {
+    doc.setFontSize(10);
+    doc.setTextColor(...C.muted);
+    doc.text("AI-rendered schematic image could not be embedded.", 105, y + 50, { align: "center" });
+    doc.setFontSize(8);
+    doc.text(`Image URL: ${imageUrl}`, 105, y + 60, { align: "center" });
+    y += 80;
+  }
+
+  // Title block
+  doc.setFillColor(...C.light);
+  doc.rect(14, y, 182, 12, "F");
+  doc.setDrawColor(...C.muted);
+  doc.rect(14, y, 182, 12, "S");
+  doc.setFontSize(7);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...C.dark);
+  doc.text(projectName, 18, y + 5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6);
+  doc.setTextColor(...C.muted);
+  doc.text("AI-Generated & Verified Schematic | CoPilot Build Package", 18, y + 10);
+  doc.text(new Date().toLocaleDateString(), 190, y + 5, { align: "right" });
+
+  return y + 16;
+}
+
+// ======= VERIFICATION REPORT PAGE =======
+function drawVerificationReportPage(doc: jsPDF, verification: VerificationResult) {
+  doc.addPage();
+  doc.setFillColor(...C.dark);
+  doc.rect(0, 0, 210, 20, "F");
+  doc.setTextColor(...C.white);
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.text("Circuit Verification Report", 14, 13);
+  doc.setFillColor(...C.primary);
+  doc.rect(0, 20, 210, 1, "F");
+
+  let y = 28;
+
+  // Summary box
+  const verdictColor = verification.overall_verdict === "PASS" ? C.accent :
+                       verification.overall_verdict === "PARTIAL" ? C.warning : C.danger;
+  doc.setFillColor(verdictColor[0], verdictColor[1], verdictColor[2]);
+  doc.roundedRect(14, y, 182, 18, 2, 2, "F");
+  doc.setTextColor(...C.white);
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.text(`Verdict: ${verification.overall_verdict}`, 20, y + 7);
+  doc.setFontSize(18);
+  doc.text(`${verification.overall_score}/100`, 180, y + 12, { align: "right" });
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  const summaryLines = doc.splitTextToSize(verification.summary, 150);
+  doc.text(summaryLines[0] || "", 20, y + 14);
+  y += 24;
+
+  // Component Checks
+  const compChecks = verification.component_checks || [];
+  if (compChecks.length > 0) {
+    y = section(doc, y, `Component Verification (${compChecks.length})`);
+    doc.setFillColor(...C.dark);
+    doc.rect(14, y, 182, 7, "F");
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...C.white);
+    ["Component", "Present", "Symbol", "Label", "Notes"].forEach((h, i) => doc.text(h, 14 + i * 36 + 3, y + 5));
+    y += 7;
+
+    compChecks.forEach((check, i) => {
+      y = pageCheck(doc, y, 7);
+      if (i % 2 === 0) { doc.setFillColor(...C.light); doc.rect(14, y, 182, 6.5, "F"); }
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...C.dark);
+      doc.text(trunc(check.component, 16), 17, y + 4.5);
+      doc.setTextColor(check.present ? C.accent[0] : C.danger[0], check.present ? C.accent[1] : C.danger[1], check.present ? C.accent[2] : C.danger[2]);
+      doc.text(check.present ? "✓" : "✗", 53, y + 4.5);
+      doc.text(check.correct_symbol ? "✓" : "✗", 89, y + 4.5);
+      doc.text(check.correct_label ? "✓" : "✗", 125, y + 4.5);
+      doc.setTextColor(...C.muted);
+      doc.text(trunc(check.notes || "—", 22), 161, y + 4.5);
+      y += 6.5;
+    });
+    y += 4;
+  }
+
+  // Connection Checks
+  const connChecks = verification.connection_checks || [];
+  if (connChecks.length > 0) {
+    y = pageCheck(doc, y, 30);
+    y = section(doc, y, `Connection Verification (${connChecks.length})`);
+    doc.setFillColor(...C.dark);
+    doc.rect(14, y, 182, 7, "F");
+    doc.setFontSize(7);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...C.white);
+    ["Connection", "Present", "Routing", "Notes"].forEach((h, i) => doc.text(h, 14 + i * 45 + 3, y + 5));
+    y += 7;
+
+    connChecks.forEach((check, i) => {
+      y = pageCheck(doc, y, 7);
+      if (i % 2 === 0) { doc.setFillColor(...C.light); doc.rect(14, y, 182, 6.5, "F"); }
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...C.dark);
+      doc.text(trunc(check.connection, 20), 17, y + 4.5);
+      doc.setTextColor(check.present ? C.accent[0] : C.danger[0], check.present ? C.accent[1] : C.danger[1], check.present ? C.accent[2] : C.danger[2]);
+      doc.text(check.present ? "✓" : "✗", 62, y + 4.5);
+      doc.text(check.correct_routing ? "✓" : "✗", 107, y + 4.5);
+      doc.setTextColor(...C.muted);
+      doc.text(trunc(check.notes || "—", 28), 152, y + 4.5);
+      y += 6.5;
+    });
+    y += 4;
+  }
+
+  // Style Checks
+  const styleChecks = verification.style_checks || {};
+  const styleKeys = Object.keys(styleChecks);
+  if (styleKeys.length > 0) {
+    y = pageCheck(doc, y, 30);
+    y = section(doc, y, "Style & Convention Checks");
+    styleKeys.forEach((key) => {
+      y = pageCheck(doc, y, 6);
+      const passed = styleChecks[key];
+      doc.setTextColor(passed ? C.accent[0] : C.danger[0], passed ? C.accent[1] : C.danger[1], passed ? C.accent[2] : C.danger[2]);
+      doc.setFontSize(8);
+      doc.text(passed ? "✓" : "✗", 20, y);
+      doc.setTextColor(...C.dark);
+      doc.text(key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()), 28, y);
+      y += 5;
+    });
+    y += 4;
+  }
+
+  // Issues
+  const issues = verification.issues || [];
+  if (issues.length > 0) {
+    y = pageCheck(doc, y, 20);
+    y = section(doc, y, "Issues Found");
+    issues.forEach((issue) => {
+      y = pageCheck(doc, y, 10);
+      const ic = issue.severity === "critical" ? C.danger : issue.severity === "warning" ? C.warning : C.primary;
+      doc.setFillColor(ic[0], ic[1], ic[2], 0.1);
+      const lines = doc.splitTextToSize(issue.description, 165);
+      const bh = lines.length * 4 + 4;
+      doc.setFillColor(ic[0], ic[1], ic[2]);
+      doc.roundedRect(14, y, 3, bh, 0.5, 0.5, "F");
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(ic[0], ic[1], ic[2]);
+      doc.text(issue.severity.toUpperCase(), 20, y + 3);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...C.dark);
+      doc.text(lines, 45, y + 3);
+      y += bh + 2;
+    });
+    y += 4;
+  }
+
+  // Recommendations
+  const recs = verification.recommendations || [];
+  if (recs.length > 0) {
+    y = pageCheck(doc, y, 20);
+    y = section(doc, y, "Recommendations");
+    doc.setFontSize(8);
+    recs.forEach((rec, i) => {
+      y = pageCheck(doc, y, 8);
+      doc.setTextColor(...C.accent);
+      doc.text(`${i + 1}.`, 20, y);
+      doc.setTextColor(...C.dark);
+      const lines = doc.splitTextToSize(rec, 160);
+      doc.text(lines, 28, y);
+      y += lines.length * 4 + 2;
+    });
+  }
+}
+
+// ======= BUILD INSTRUCTIONS PAGE =======
+function drawBuildInstructionsPage(doc: jsPDF, a: AnalysisData, projectName: string) {
+  doc.addPage();
+  doc.setFillColor(...C.dark);
+  doc.rect(0, 0, 210, 20, "F");
+  doc.setTextColor(...C.white);
+  doc.setFontSize(14);
+  doc.setFont("helvetica", "bold");
+  doc.text("Complete Build Instructions", 14, 13);
+  doc.setFillColor(...C.primary);
+  doc.rect(0, 20, 210, 1, "F");
+
+  let y = 28;
+
+  // Pre-build Checklist
+  y = section(doc, y, "Pre-Build Checklist");
+  const checklist = [
+    "Verify all components match the BOM specifications",
+    "Inspect PCB/breadboard for defects",
+    "Gather required tools: soldering iron, multimeter, wire strippers",
+    "Set up ESD-safe workstation",
+    "Review safety warnings before proceeding",
+  ];
+  doc.setFontSize(9);
+  checklist.forEach((item) => {
+    y = pageCheck(doc, y, 6);
+    doc.setFillColor(...C.light);
+    doc.rect(20, y - 3, 3, 3, "S");
+    doc.setTextColor(...C.dark);
+    doc.text(item, 26, y);
+    y += 6;
+  });
+  y += 6;
+
+  // Power Section Build Steps
+  y = pageCheck(doc, y, 40);
+  y = section(doc, y, "Assembly Sequence");
+
+  const voltage = a.voltage_estimate || "specified voltage";
+  const power = a.power_estimate || "rated power";
+  const topology = a.topology || a.topology_suggestions?.[0]?.name || "circuit topology";
+
+  const buildSteps = [
+    `Step 1: Install power input components first. Ensure proper polarity for ${voltage} input.`,
+    "Step 2: Mount all passive components (resistors, capacitors) according to the schematic.",
+    `Step 3: Install active components (ICs, transistors) for ${topology} configuration.`,
+    "Step 4: Connect all ground planes and ensure proper star-ground topology.",
+    "Step 5: Install output stage components and load connections.",
+    "Step 6: Double-check all solder joints and component orientations.",
+    `Step 7: Perform continuity check before applying power (expected ${power} capacity).`,
+  ];
+
+  doc.setFontSize(9);
+  buildSteps.forEach((step) => {
+    y = pageCheck(doc, y, 12);
+    doc.setTextColor(...C.primary);
+    doc.setFont("helvetica", "bold");
+    const stepNum = step.match(/Step \d+:/)?.[0] || "";
+    doc.text(stepNum, 20, y);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...C.dark);
+    const content = step.replace(/Step \d+: /, "");
+    const lines = doc.splitTextToSize(content, 150);
+    doc.text(lines, 38, y);
+    y += lines.length * 4.5 + 4;
+  });
+  y += 4;
+
+  // Key Components Reference
+  const kc = a.key_components || [];
+  if (kc.length > 0) {
+    y = pageCheck(doc, y, 25);
+    y = section(doc, y, "Critical Components Reference");
+    doc.setFontSize(8);
+    kc.forEach((comp, i) => {
+      y = pageCheck(doc, y, 6);
+      doc.setFillColor(...C.primary);
+      doc.circle(22, y - 1, 1.5, "F");
+      doc.setTextColor(...C.white);
+      doc.setFontSize(6);
+      doc.text(String(i + 1), 22, y, { align: "center" });
+      doc.setTextColor(...C.dark);
+      doc.setFontSize(8);
+      doc.text(comp, 28, y);
+      y += 5;
+    });
+    y += 4;
+  }
+
+  // Design Notes
+  const notes = a.design_notes || [];
+  if (notes.length > 0) {
+    y = pageCheck(doc, y, 20);
+    y = section(doc, y, "Design Notes");
+    doc.setFontSize(8);
+    notes.forEach((note) => {
+      y = pageCheck(doc, y, 10);
+      doc.setTextColor(...C.muted);
+      doc.text("•", 20, y);
+      doc.setTextColor(...C.dark);
+      const lines = doc.splitTextToSize(note, 165);
+      doc.text(lines, 26, y);
+      y += lines.length * 4 + 2;
+    });
+  }
+
+  // Functional Blocks
+  const blocks = a.functional_blocks || [];
+  if (blocks.length > 0) {
+    y = pageCheck(doc, y, 30);
+    y = section(doc, y, "Functional Blocks");
+    blocks.forEach((block: any) => {
+      y = pageCheck(doc, y, 12);
+      doc.setFillColor(...C.light);
+      doc.roundedRect(20, y - 3, 170, 10, 1, 1, "F");
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...C.dark);
+      doc.text(block.name || block, 24, y + 2);
+      if (block.description) {
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(...C.muted);
+        doc.text(trunc(block.description, 60), 24, y + 6);
+      }
+      y += 12;
+    });
+  }
+}
+
 // ========== MAIN EXPORT ==========
 
-export function generateCircuitPDF(
+export async function generateCircuitPDF(
   project: ProjectData,
   analysis: AnalysisData | null,
   options?: {
@@ -371,6 +720,8 @@ export function generateCircuitPDF(
     bomData?: any[];
     assemblySteps?: string[];
     testingProtocol?: string;
+    renderedSchematicUrl?: string;
+    verificationResult?: VerificationResult;
   }
 ) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -385,17 +736,20 @@ export function generateCircuitPDF(
   const tocItems = [
     "1. Project Overview",
     "2. Electrical Specifications",
-    "3. System Block Diagram",
-    "4. Detailed Circuit Schematic",
-    "5. Components List",
-    "6. Connections / Netlist",
-    "7. Safety Warnings",
-    "8. Improvement Suggestions",
+    "3. AI-Rendered Schematic (Verified)",
+    "4. System Block Diagram",
+    "5. Detailed Circuit Schematic",
+    "6. Verification Report",
+    "7. Complete Build Instructions",
+    "8. Components List",
+    "9. Connections / Netlist",
+    "10. Safety Warnings",
+    "11. Improvement Suggestions",
   ];
-  if (opts.simulationResults) tocItems.push("9. Simulation Results");
-  if (opts.bomData && opts.bomData.length > 0) tocItems.push("10. Bill of Materials (BOM)");
-  if (opts.assemblySteps) tocItems.push("11. Assembly Instructions");
-  if (opts.testingProtocol) tocItems.push("12. Testing Protocol");
+  if (opts.simulationResults) tocItems.push("12. Simulation Results");
+  if (opts.bomData && opts.bomData.length > 0) tocItems.push("13. Bill of Materials (BOM)");
+  if (opts.assemblySteps) tocItems.push("14. Assembly Instructions");
+  if (opts.testingProtocol) tocItems.push("15. Testing Protocol");
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "normal");
@@ -416,6 +770,9 @@ export function generateCircuitPDF(
   y = kvRow(doc, y, "Status", project.status || "N/A");
   y = kvRow(doc, y, "Topology", a.topology || a.topology_suggestions?.[0]?.name || a.topology_suggestions?.[0] || "N/A");
   y = kvRow(doc, y, "Confidence", a.confidence != null ? `${a.confidence}%` : "N/A");
+  if (opts.verificationResult) {
+    y = kvRow(doc, y, "Verified", `${opts.verificationResult.overall_verdict} (${opts.verificationResult.overall_score}/100)`);
+  }
   y += 4;
 
   // === Electrical Specifications ===
@@ -445,16 +802,29 @@ export function generateCircuitPDF(
     y += 8;
   }
 
-  // === Block Diagram (dedicated page) ===
+  // === AI-Rendered Schematic (NEW) ===
+  if (opts.renderedSchematicUrl) {
+    await drawRenderedSchematicPage(doc, opts.renderedSchematicUrl, opts.verificationResult || null, project.name);
+  }
+
+  // === Block Diagram ===
   drawBlockDiagramPage(doc, a, project.name);
 
-  // === Detailed Schematic (dedicated page) ===
+  // === Detailed Schematic ===
   drawSchematicPage(doc, a, project.name);
+
+  // === Verification Report (NEW) ===
+  if (opts.verificationResult) {
+    drawVerificationReportPage(doc, opts.verificationResult);
+  }
+
+  // === Build Instructions (NEW) ===
+  drawBuildInstructionsPage(doc, a, project.name);
 
   // === Components Table ===
   doc.addPage();
   let cy = 15;
-  cy = section(doc, cy, `5. Components (${(a.components || []).length})`);
+  cy = section(doc, cy, `8. Components (${(a.components || []).length})`);
   const components = a.components || [];
   if (components.length > 0) {
     doc.setFillColor(...C.dark);
@@ -499,7 +869,7 @@ export function generateCircuitPDF(
   const connections = a.connections || [];
   if (connections.length > 0) {
     cy = pageCheck(doc, cy, 30);
-    cy = section(doc, cy, `6. Connections / Netlist (${connections.length})`);
+    cy = section(doc, cy, `9. Connections / Netlist (${connections.length})`);
     doc.setFillColor(...C.dark);
     doc.rect(14, cy, 182, 7, "F");
     doc.setFontSize(8);
@@ -527,7 +897,7 @@ export function generateCircuitPDF(
   const warnings = a.safety_warnings || [];
   if (warnings.length > 0) {
     cy = pageCheck(doc, cy, 20);
-    cy = section(doc, cy, "7. Safety Warnings");
+    cy = section(doc, cy, "10. Safety Warnings");
     warnings.forEach((w) => {
       cy = pageCheck(doc, cy, 10);
       doc.setFillColor(254, 242, 242);
@@ -550,7 +920,7 @@ export function generateCircuitPDF(
   const suggestions = a.suggestions || [];
   if (suggestions.length > 0) {
     cy = pageCheck(doc, cy, 20);
-    cy = section(doc, cy, "8. Improvement Suggestions");
+    cy = section(doc, cy, "11. Improvement Suggestions");
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     suggestions.forEach((s, i) => {
@@ -569,11 +939,10 @@ export function generateCircuitPDF(
   if (opts.simulationResults) {
     doc.addPage();
     let sy = 15;
-    sy = section(doc, sy, "9. Simulation Results");
+    sy = section(doc, sy, "12. Simulation Results");
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...C.dark);
-    // Strip markdown formatting for PDF
     const cleanText = opts.simulationResults
       .replace(/#{1,4}\s*/g, "")
       .replace(/\*\*(.*?)\*\*/g, "$1")
@@ -592,7 +961,7 @@ export function generateCircuitPDF(
   if (opts.bomData && opts.bomData.length > 0) {
     doc.addPage();
     let by2 = 15;
-    by2 = section(doc, by2, `10. Bill of Materials (${opts.bomData.length} items)`);
+    by2 = section(doc, by2, `13. Bill of Materials (${opts.bomData.length} items)`);
     doc.setFillColor(...C.dark);
     doc.rect(14, by2, 182, 7, "F");
     doc.setFontSize(7);
@@ -623,7 +992,7 @@ export function generateCircuitPDF(
   if (opts.assemblySteps && opts.assemblySteps.length > 0) {
     doc.addPage();
     let ay = 15;
-    ay = section(doc, ay, "11. Assembly Instructions");
+    ay = section(doc, ay, "14. Assembly Instructions");
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     opts.assemblySteps.forEach((step, i) => {
@@ -641,7 +1010,7 @@ export function generateCircuitPDF(
   if (opts.testingProtocol) {
     doc.addPage();
     let ty = 15;
-    ty = section(doc, ty, "12. Testing Protocol");
+    ty = section(doc, ty, "15. Testing Protocol");
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...C.dark);
