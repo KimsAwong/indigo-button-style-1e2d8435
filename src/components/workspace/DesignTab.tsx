@@ -1,4 +1,5 @@
-import { CircuitBoard, Zap, Cpu, AlertTriangle, CheckCircle2, FileDown } from "lucide-react";
+import { useState } from "react";
+import { CircuitBoard, Zap, Cpu, AlertTriangle, CheckCircle2, FileDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { generateCircuitPDF } from "@/lib/generate-circuit-pdf";
 import { toast } from "sonner";
@@ -10,8 +11,40 @@ type Props = {
   onStatusChange: (status: string) => void;
 };
 
+type VerificationResult = {
+  overall_score: number;
+  overall_verdict: "PASS" | "FAIL" | "PARTIAL";
+  summary: string;
+  component_checks?: any[];
+  connection_checks?: any[];
+  style_checks?: Record<string, boolean>;
+  issues?: { severity: string; description: string }[];
+  recommendations?: string[];
+};
+
 export default function DesignTab({ project, requirements, onStatusChange }: Props) {
   const analysis = requirements?.ai_analysis;
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+  
+  // State to receive from SchematicView
+  const [renderedSchematicUrl, setRenderedSchematicUrl] = useState<string | null>(null);
+  const [verificationResult, setVerificationResult] = useState<VerificationResult | null>(null);
+
+  const handleDownloadPdf = async () => {
+    setGeneratingPdf(true);
+    try {
+      await generateCircuitPDF(project, analysis, {
+        renderedSchematicUrl: renderedSchematicUrl || undefined,
+        verificationResult: verificationResult || undefined,
+      });
+      toast.success("Complete build package PDF downloaded with verified schematic!");
+    } catch (error) {
+      console.error("PDF generation error:", error);
+      toast.error("Failed to generate PDF");
+    } finally {
+      setGeneratingPdf(false);
+    }
+  };
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
@@ -46,7 +79,12 @@ export default function DesignTab({ project, requirements, onStatusChange }: Pro
 
       {/* Circuit Schematic */}
       {analysis && (
-        <SchematicView project={project} analysis={analysis} />
+        <SchematicView 
+          project={project} 
+          analysis={analysis}
+          onSchematicGenerated={setRenderedSchematicUrl}
+          onVerificationComplete={setVerificationResult}
+        />
       )}
 
       {/* Topology */}
@@ -111,13 +149,22 @@ export default function DesignTab({ project, requirements, onStatusChange }: Pro
       <div className="flex gap-3 flex-wrap">
         <Button
           variant="outline"
-          onClick={() => {
-            generateCircuitPDF(project, analysis);
-            toast.success("Complete build package PDF downloaded");
-          }}
+          onClick={handleDownloadPdf}
+          disabled={generatingPdf}
           className="gap-1.5"
         >
-          <FileDown className="h-4 w-4" /> Download Build Package PDF
+          {generatingPdf ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Generating PDF...
+            </>
+          ) : (
+            <>
+              <FileDown className="h-4 w-4" /> Download Build Package PDF
+              {verificationResult?.overall_verdict === "PASS" && (
+                <CheckCircle2 className="h-3 w-3 text-green-500 ml-1" />
+              )}
+            </>
+          )}
         </Button>
         {project.status === "designing" && (
           <Button onClick={() => onStatusChange("simulating")} className="glow-primary">
