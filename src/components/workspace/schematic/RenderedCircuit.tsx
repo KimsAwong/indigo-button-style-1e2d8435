@@ -38,6 +38,13 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
           voltageEstimate: analysis.voltage_estimate,
           powerEstimate: analysis.power_estimate,
           keyComponents: analysis.key_components || [],
+          topologySuggestions: analysis.topology_suggestions || [],
+          functionalBlocks: analysis.functional_blocks || [],
+          designNotes: analysis.design_notes || [],
+          safetyWarnings: analysis.safety_warnings || [],
+          operatingConditions: analysis.operating_conditions || {},
+          pinouts: analysis.pinouts || [],
+          netlist: analysis.netlist || [],
         },
       });
 
