@@ -175,6 +175,7 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
       const result = await callGenerate();
       setImageUrl(result.image_url);
       setDescription(result.description);
+      onImageGenerated?.(result.image_url);
       toast.success("Circuit image generated");
     } catch (e: any) {
       console.error("Generate error:", e);
