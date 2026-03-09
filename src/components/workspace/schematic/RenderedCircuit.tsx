@@ -10,6 +10,8 @@ import { Progress } from "@/components/ui/progress";
 type Props = {
   analysis: Record<string, any> | null;
   projectName: string;
+  onImageGenerated?: (url: string) => void;
+  onVerificationComplete?: (result: any) => void;
 };
 
 type ComponentCheck = {
