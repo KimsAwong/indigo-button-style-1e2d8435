@@ -22,14 +22,22 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
 
     setLoading(true);
     try {
+      // Extract topology name from various formats
+      const topologyName = analysis.topology 
+        || (typeof analysis.topology_suggestions?.[0] === 'string' 
+            ? analysis.topology_suggestions[0] 
+            : analysis.topology_suggestions?.[0]?.name)
+        || "";
+
       const { data, error } = await supabase.functions.invoke("generate-circuit-image", {
         body: {
           components: analysis.components || [],
           connections: analysis.connections || [],
-          topology: analysis.topology || analysis.topology_suggestions?.[0]?.name || "",
+          topology: topologyName,
           projectName,
           voltageEstimate: analysis.voltage_estimate,
           powerEstimate: analysis.power_estimate,
+          keyComponents: analysis.key_components || [],
         },
       });
 
