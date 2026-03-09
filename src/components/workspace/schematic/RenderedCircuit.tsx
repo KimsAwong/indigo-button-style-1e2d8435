@@ -192,6 +192,7 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
     try {
       const result = await callVerify(imageUrl);
       setVerification(result);
+      onVerificationComplete?.(result);
       if (result.overall_verdict === "PASS") toast.success(`Verification PASSED — Score: ${result.overall_score}/100`);
       else if (result.overall_verdict === "PARTIAL") toast.warning(`Verification PARTIAL — Score: ${result.overall_score}/100`);
       else toast.error(`Verification FAILED — Score: ${result.overall_score}/100`);
