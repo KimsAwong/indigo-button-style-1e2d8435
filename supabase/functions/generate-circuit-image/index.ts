@@ -21,6 +21,8 @@ function buildDetailedPrompt(payload: any): string {
     operatingConditions = {},
     pinouts = [],
     netlist = [],
+    correctionInstructions = [],
+    previousImageUrl = "",
   } = payload;
 
   // Build rich component descriptions with values, packages, and pins
@@ -97,6 +99,14 @@ ${blockDescriptions ? `FUNCTIONAL BLOCKS (group components accordingly):
 
 ${designNotes.length > 0 ? `DESIGN NOTES:\n  - ${designNotes.join("\n  - ")}` : ""}
 
+${correctionInstructions.length > 0 ? `
+!!! CRITICAL CORRECTIONS FROM PREVIOUS VERIFICATION !!!
+The previous rendering was verified and found to have these specific errors that MUST be fixed:
+${correctionInstructions.map((c: string, i: number) => `  ${i + 1}. ${c}`).join("\n")}
+
+You MUST address ALL of the above corrections. These are mandatory fixes from an engineering audit.
+` : ""}
+
 CRITICAL ACCURACY REQUIREMENTS:
 1. Every listed component MUST appear in the schematic with its correct IEEE/IEC symbol:
    - Resistors: zigzag (US) or rectangle (EU)
@@ -130,7 +140,17 @@ serve(async (req) => {
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
     const prompt = buildDetailedPrompt(payload);
-    console.log("Generating circuit image with prompt length:", prompt.length);
+    const hasPreviousImage = !!payload.previousImageUrl;
+    console.log("Generating circuit image with prompt length:", prompt.length, "correction mode:", hasPreviousImage);
+
+    // Build messages - include previous image for correction mode
+    const userContent: any[] = [{ type: "text", text: prompt }];
+    if (hasPreviousImage) {
+      userContent.push({
+        type: "image_url",
+        image_url: { url: payload.previousImageUrl },
+      });
+    }
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -141,7 +161,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-3-pro-image-preview",
         messages: [
-          { role: "user", content: prompt },
+          { role: "user", content: userContent },
         ],
         modalities: ["image", "text"],
       }),
