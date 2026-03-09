@@ -8,9 +8,11 @@ import RenderedCircuit from "./RenderedCircuit";
 type Props = {
   project: any;
   analysis: Record<string, any> | null;
+  onSchematicGenerated?: (url: string) => void;
+  onVerificationComplete?: (result: any) => void;
 };
 
-export default function SchematicView({ project, analysis }: Props) {
+export default function SchematicView({ project, analysis, onSchematicGenerated, onVerificationComplete }: Props) {
   const [view, setView] = useState("rendered");
 
   const components = analysis?.components || [];
@@ -32,7 +34,12 @@ export default function SchematicView({ project, analysis }: Props) {
         </TabsList>
 
         <TabsContent value="rendered" className="mt-3">
-          <RenderedCircuit analysis={analysis} projectName={project.name} />
+          <RenderedCircuit 
+            analysis={analysis} 
+            projectName={project.name}
+            onImageGenerated={onSchematicGenerated}
+            onVerificationComplete={onVerificationComplete}
+          />
         </TabsContent>
 
         <TabsContent value="block" className="mt-3">

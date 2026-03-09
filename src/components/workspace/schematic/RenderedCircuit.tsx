@@ -10,6 +10,8 @@ import { Progress } from "@/components/ui/progress";
 type Props = {
   analysis: Record<string, any> | null;
   projectName: string;
+  onImageGenerated?: (url: string) => void;
+  onVerificationComplete?: (result: any) => void;
 };
 
 type ComponentCheck = {
@@ -56,7 +58,7 @@ type VerificationResult = {
 
 type UpgradeStep = "idle" | "generating" | "verifying" | "upgrading" | "done";
 
-export default function RenderedCircuit({ analysis, projectName }: Props) {
+export default function RenderedCircuit({ analysis, projectName, onImageGenerated, onVerificationComplete }: Props) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [description, setDescription] = useState("");
@@ -173,6 +175,7 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
       const result = await callGenerate();
       setImageUrl(result.image_url);
       setDescription(result.description);
+      onImageGenerated?.(result.image_url);
       toast.success("Circuit image generated");
     } catch (e: any) {
       console.error("Generate error:", e);
@@ -189,6 +192,7 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
     try {
       const result = await callVerify(imageUrl);
       setVerification(result);
+      onVerificationComplete?.(result);
       if (result.overall_verdict === "PASS") toast.success(`Verification PASSED — Score: ${result.overall_score}/100`);
       else if (result.overall_verdict === "PARTIAL") toast.warning(`Verification PARTIAL — Score: ${result.overall_score}/100`);
       else toast.error(`Verification FAILED — Score: ${result.overall_score}/100`);
@@ -218,6 +222,7 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
       currentDesc = genResult.description;
       setImageUrl(currentImageUrl);
       setDescription(currentDesc);
+      onImageGenerated?.(currentImageUrl);
 
       for (let iteration = 1; iteration <= maxIterations; iteration++) {
         setUpgradeIteration(iteration);
@@ -226,6 +231,7 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
         setUpgradeStep("verifying");
         lastVerification = await callVerify(currentImageUrl);
         setVerification(lastVerification);
+        onVerificationComplete?.(lastVerification);
 
         if (lastVerification.overall_verdict === "PASS") {
           toast.success(`✅ Verified PASS on iteration ${iteration} — Score: ${lastVerification.overall_score}/100`);
@@ -256,6 +262,7 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
         currentDesc = upgradeResult.description;
         setImageUrl(currentImageUrl);
         setDescription(currentDesc);
+        onImageGenerated?.(currentImageUrl);
       }
     } catch (e: any) {
       console.error("Auto-upgrade error:", e);
