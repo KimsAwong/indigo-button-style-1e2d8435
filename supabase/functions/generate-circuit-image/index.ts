@@ -9,15 +9,16 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { components, connections, topology, projectName, voltageEstimate, powerEstimate } = await req.json();
+    const { components, connections, topology, projectName, voltageEstimate, powerEstimate, keyComponents } = await req.json();
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
     // Build a detailed prompt for the image generation model
-    const componentList = (components || [])
-      .map((c: any) => `${c.name}${c.value ? ` (${c.value})` : ""}`)
-      .join(", ");
+    // Use keyComponents if components array is empty
+    const componentList = (components && components.length > 0)
+      ? components.map((c: any) => `${c.name}${c.value ? ` (${c.value})` : ""}`).join(", ")
+      : (keyComponents || []).join(", ");
 
     const connectionList = (connections || [])
       .slice(0, 15)
@@ -26,11 +27,11 @@ serve(async (req) => {
 
     const prompt = `Generate a professional, clean electronic circuit schematic diagram image. 
 The circuit is called "${projectName || "Circuit"}".
-Topology: ${topology || "general circuit"}.
+Topology: ${topology || "power electronics circuit"}.
 ${voltageEstimate ? `Operating voltage: ${voltageEstimate}.` : ""}
 ${powerEstimate ? `Power rating: ${powerEstimate}.` : ""}
 
-Components: ${componentList || "various electronic components"}.
+Components to include: ${componentList || "MOSFETs, transformer, capacitors, inductors, controller IC"}.
 ${connectionList ? `Key connections: ${connectionList}.` : ""}
 
 Style requirements:
@@ -43,6 +44,8 @@ Style requirements:
 - Clean, high contrast black lines on white background
 - Net labels on important connections
 - No 3D effects, keep it flat 2D schematic style`;
+
+    console.log("Generating circuit image with prompt length:", prompt.length);
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -59,7 +62,13 @@ Style requirements:
       }),
     });
 
+    // Read response body as text first to handle errors
+    const responseText = await response.text();
+    console.log("AI gateway response status:", response.status);
+    console.log("AI gateway response length:", responseText.length);
+
     if (!response.ok) {
+      console.error("AI gateway error response:", responseText.substring(0, 500));
       if (response.status === 429) {
         return new Response(JSON.stringify({ error: "Rate limited. Please try again shortly." }), {
           status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -70,18 +79,27 @@ Style requirements:
           status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const t = await response.text();
-      console.error("AI gateway error:", response.status, t);
-      throw new Error("AI gateway error");
+      throw new Error(`AI gateway error: ${response.status}`);
     }
 
-    const data = await response.json();
+    // Parse the response JSON
+    let data;
+    try {
+      data = JSON.parse(responseText);
+    } catch (parseError) {
+      console.error("Failed to parse AI response:", responseText.substring(0, 500));
+      throw new Error("Invalid JSON response from AI gateway");
+    }
+
     const message = data.choices?.[0]?.message;
     const imageUrl = message?.images?.[0]?.image_url?.url;
     const textContent = message?.content || "";
 
+    console.log("Parsed response - has image:", !!imageUrl, "text length:", textContent.length);
+
     if (!imageUrl) {
-      console.error("No image in response:", JSON.stringify(data).slice(0, 500));
+      console.error("No image in response. Message keys:", message ? Object.keys(message) : "no message");
+      console.error("Full response structure:", JSON.stringify(data).substring(0, 1000));
       throw new Error("AI did not generate an image");
     }
 
