@@ -347,8 +347,8 @@ export default function RenderedCircuit({ analysis, projectName }: Props) {
               </div>
               <div className="flex gap-1">
                 <div className={`h-2 flex-1 rounded-l-full ${upgradeStep === "generating" ? "bg-primary animate-pulse" : "bg-primary"}`} />
-                <div className={`h-2 flex-1 ${upgradeStep === "verifying" ? "bg-primary animate-pulse" : upgradeStep === "upgrading" || upgradeStep === "done" ? "bg-primary" : "bg-muted"}`} />
-                <div className={`h-2 flex-1 rounded-r-full ${upgradeStep === "upgrading" ? "bg-primary animate-pulse" : upgradeStep === "done" ? "bg-primary" : "bg-muted"}`} />
+                <div className={`h-2 flex-1 ${upgradeStep === "verifying" ? "bg-primary animate-pulse" : ["upgrading", "done"].includes(upgradeStep) ? "bg-primary" : "bg-muted"}`} />
+                <div className={`h-2 flex-1 rounded-r-full ${upgradeStep === "upgrading" ? "bg-primary animate-pulse" : upgradeStep === "done" as string ? "bg-primary" : "bg-muted"}`} />
               </div>
               {upgradeIteration > 0 && (
                 <p className="text-xs text-muted-foreground">Iteration {upgradeIteration}/{maxIterations}</p>
