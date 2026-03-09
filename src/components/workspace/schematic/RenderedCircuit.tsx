@@ -222,6 +222,7 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
       currentDesc = genResult.description;
       setImageUrl(currentImageUrl);
       setDescription(currentDesc);
+      onImageGenerated?.(currentImageUrl);
 
       for (let iteration = 1; iteration <= maxIterations; iteration++) {
         setUpgradeIteration(iteration);
@@ -230,6 +231,7 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
         setUpgradeStep("verifying");
         lastVerification = await callVerify(currentImageUrl);
         setVerification(lastVerification);
+        onVerificationComplete?.(lastVerification);
 
         if (lastVerification.overall_verdict === "PASS") {
           toast.success(`✅ Verified PASS on iteration ${iteration} — Score: ${lastVerification.overall_score}/100`);
@@ -260,6 +262,7 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
         currentDesc = upgradeResult.description;
         setImageUrl(currentImageUrl);
         setDescription(currentDesc);
+        onImageGenerated?.(currentImageUrl);
       }
     } catch (e: any) {
       console.error("Auto-upgrade error:", e);
