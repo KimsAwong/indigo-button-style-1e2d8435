@@ -8,6 +8,8 @@ import RenderedCircuit from "./RenderedCircuit";
 type Props = {
   project: any;
   analysis: Record<string, any> | null;
+  onSchematicGenerated?: (url: string) => void;
+  onVerificationComplete?: (result: any) => void;
 };
 
 export default function SchematicView({ project, analysis }: Props) {
