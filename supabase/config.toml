@@ -14,3 +14,9 @@ verify_jwt = false
 
 [functions.simulate-circuit]
 verify_jwt = false
+
+[functions.generate-circuit-image]
+verify_jwt = false
+
+[functions.verify-circuit-image]
+verify_jwt = false
