@@ -339,8 +339,10 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
       for (let iteration = 1; iteration <= maxIterations; iteration++) {
         setUpgradeIteration(iteration);
 
-        // Step 2: Verify
+        // Step 2: Wait before verifying to avoid rate limits
         setUpgradeStep("verifying");
+        toast.info(`Waiting 10s before verification to avoid rate limits...`);
+        await sleep(10000);
         lastVerification = await callVerify(currentImageUrl);
         setVerification(lastVerification);
         onVerificationComplete?.(lastVerification);
