@@ -100,10 +100,9 @@ export default function SimulateTab({ project, requirements }: Props) {
 
     try {
       let fullResult = "";
-      await streamSimulation({
-        simType,
-        parameters: params,
-        projectContext,
+      await streamEdgeFunction({
+        url: SIMULATE_URL,
+        body: { simType, parameters: params, projectContext },
         onDelta: (chunk) => {
           fullResult += chunk;
           setResults((p) => p + chunk);
