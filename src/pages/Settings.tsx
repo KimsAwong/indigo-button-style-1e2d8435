@@ -73,7 +73,7 @@ export default function Settings() {
     if (!user) return;
     setSaving(true);
 
-    const { error } = await supabase
+    const { error } = await (supabase as any)
       .from("profiles")
       .upsert({
         id: user.id,
