@@ -62,7 +62,7 @@ const MAX_AUTO_UPGRADE_ITERATIONS = 2;
 const MAX_VERIFY_COMPONENTS = 16;
 const MAX_VERIFY_CONNECTIONS = 20;
 const MAX_VERIFY_IMAGE_DIMENSION = 1280;
-const VERIFY_RETRY_DELAYS_MS = [12000, 20000];
+const VERIFY_RETRY_DELAYS_MS = [15000, 25000, 35000];
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -339,8 +339,10 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
       for (let iteration = 1; iteration <= maxIterations; iteration++) {
         setUpgradeIteration(iteration);
 
-        // Step 2: Verify
+        // Step 2: Wait before verifying to avoid rate limits
         setUpgradeStep("verifying");
+        toast.info(`Waiting 10s before verification to avoid rate limits...`);
+        await sleep(10000);
         lastVerification = await callVerify(currentImageUrl);
         setVerification(lastVerification);
         onVerificationComplete?.(lastVerification);
