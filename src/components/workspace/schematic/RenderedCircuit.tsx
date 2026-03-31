@@ -198,6 +198,48 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
       projectName,
     };
 
+    const readInvokeDiagnostics = async (invokeError: unknown, responseData: unknown) => {
+      const errorRecord = invokeError && typeof invokeError === "object"
+        ? (invokeError as Record<string, unknown>)
+        : null;
+      const context = errorRecord?.context;
+      const responseContext = context
+        && typeof context === "object"
+        && "status" in context
+        && typeof (context as Record<string, unknown>).text === "function"
+          ? (context as unknown as { status?: number; text: () => Promise<string> })
+          : null;
+
+      let status: number | null = null;
+      let bodyText = "";
+
+      if (responseContext) {
+        status = Number(responseContext.status) || null;
+        try {
+          bodyText = await responseContext.text();
+        } catch {
+          bodyText = "";
+        }
+      }
+
+      const message = typeof errorRecord?.message === "string" ? errorRecord.message : "";
+      const contextText = typeof context === "string" ? context : "";
+      const dataError = responseData && typeof responseData === "object" && "error" in responseData && typeof (responseData as { error?: unknown }).error === "string"
+        ? (responseData as { error: string }).error
+        : "";
+
+      const diagnosticText = [message, contextText, bodyText, dataError, status ? String(status) : ""]
+        .filter((value): value is string => Boolean(value))
+        .join(" ");
+
+      return {
+        status,
+        diagnosticText,
+        isRateLimit: status === 429 || /429|rate limited/i.test(diagnosticText),
+        isWorkerLimit: status === 546 || /546|worker_limit|compute resources/i.test(diagnosticText),
+      };
+    };
+
     for (let attempt = 0; attempt < retries; attempt++) {
       if (attempt > 0) {
         const delayMs = VERIFY_RETRY_DELAYS_MS[Math.min(attempt - 1, VERIFY_RETRY_DELAYS_MS.length - 1)];
@@ -206,14 +248,7 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
       }
 
       const { data, error } = await supabase.functions.invoke("verify-circuit-image", { body: payload });
-
-      const invokeError = error as { message?: string; context?: string } | null;
-      const diagnosticText = [invokeError?.message, invokeError?.context, data?.error]
-        .filter((value): value is string => typeof value === "string" && value.length > 0)
-        .join(" ");
-
-      const isRateLimit = /429|rate limited/i.test(diagnosticText);
-      const isWorkerLimit = /546|worker_limit|compute resources/i.test(diagnosticText);
+      const { diagnosticText, isRateLimit, isWorkerLimit } = await readInvokeDiagnostics(error, data);
 
       if ((isRateLimit || isWorkerLimit) && attempt < retries - 1) {
         continue;
@@ -221,20 +256,22 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
 
       if (error) {
         throw new Error(
-          isWorkerLimit
-            ? "Verification exceeded compute limits after retrying. Please try again in a moment."
-            : diagnosticText || "Failed to verify circuit image",
+          isRateLimit
+            ? "Verification hit rate limits after retrying. Please wait a minute and try again."
+            : isWorkerLimit
+              ? "Verification exceeded compute limits after retrying. Please try again in a moment."
+              : diagnosticText || "Failed to verify circuit image",
         );
       }
 
-      if (data?.error) {
-        throw new Error(data.error);
+      if (data && typeof data === "object" && "error" in data && typeof (data as { error?: unknown }).error === "string") {
+        throw new Error((data as { error: string }).error);
       }
 
       return data as VerificationResult;
     }
 
-    throw new Error("Verification could not complete after retrying. Please try again in a moment.");
+    throw new Error("Verification could not complete after retrying. Please try again in a minute.");
   };
 
   const extractCorrections = (result: VerificationResult): string[] => {
