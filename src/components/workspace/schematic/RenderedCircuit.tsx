@@ -110,11 +110,12 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
     return { image_url: data.image_url, description: data.description || "" };
   };
 
-  const callVerify = async (imgUrl: string, retries = 3): Promise<VerificationResult> => {
+  const callVerify = async (imgUrl: string, retries = 4): Promise<VerificationResult> => {
     for (let attempt = 1; attempt <= retries; attempt++) {
-      // Add delay before calling to avoid back-to-back AI gateway hits
-      if (attempt === 1) await new Promise(r => setTimeout(r, 3000));
-      else await new Promise(r => setTimeout(r, 5000 * attempt));
+      // Progressive delay: 8s initial, then 10s, 15s, 20s between retries
+      const delayMs = attempt === 1 ? 8000 : 5000 * (attempt + 1);
+      toast.info(`Verifying schematic${attempt > 1 ? ` (retry ${attempt}/${retries})` : ""}... please wait ${Math.round(delayMs / 1000)}s`);
+      await new Promise(r => setTimeout(r, delayMs));
 
       const { data, error } = await supabase.functions.invoke("verify-circuit-image", {
         body: {
@@ -126,20 +127,16 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
         },
       });
 
+      // Handle supabase invoke errors (non-2xx status codes)
       if (error) {
-        // Check for rate limit (429)
-        const isRateLimit = error.message?.includes("non-2xx") || error.message?.includes("429");
-        if (isRateLimit && attempt < retries) {
-          toast.info(`Rate limited, retrying in ${5 * (attempt + 1)}s... (attempt ${attempt}/${retries})`);
-          continue;
-        }
+        const errMsg = error.message || "";
+        const isRateLimit = errMsg.includes("non-2xx") || errMsg.includes("429") || errMsg.includes("Rate limited");
+        if (isRateLimit && attempt < retries) continue;
         throw error;
       }
+      // Handle application-level errors in response body
       if (data?.error) {
-        if (data.error.includes("Rate limited") && attempt < retries) {
-          toast.info(`Rate limited, retrying in ${5 * (attempt + 1)}s... (attempt ${attempt}/${retries})`);
-          continue;
-        }
+        if (data.error.includes("Rate limited") && attempt < retries) continue;
         throw new Error(data.error);
       }
       return data as VerificationResult;
