@@ -5,68 +5,108 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const MAX_COMPONENTS = 16;
+const MAX_CONNECTIONS = 20;
+const MAX_IMAGE_URL_LENGTH = 2_500_000;
+
+function summarizeComponent(component: any): string {
+  if (typeof component === "string") return component;
+
+  let description = component?.reference || component?.name || component?.type || "Unknown";
+  if (component?.value) description += ` (${component.value})`;
+  if (component?.package) description += ` [${component.package}]`;
+  return description;
+}
+
+function summarizeConnection(connection: any): string {
+  if (!connection) return "";
+
+  const from = connection.from || connection.source || connection.name || "Unknown";
+  const to = connection.to || connection.target || "Unknown";
+  let description = `${from} → ${to}`;
+  if (connection.net_name || connection.net) description += ` [net: ${connection.net_name || connection.net}]`;
+  if (connection.type) description += ` (${connection.type})`;
+  return description;
+}
+
+function buildVerificationPrompt({
+  projectName,
+  topology,
+  componentList,
+  connectionList,
+}: {
+  projectName: string;
+  topology: string;
+  componentList: string[];
+  connectionList: string[];
+}) {
+  const hasStructure = componentList.length > 0 || connectionList.length > 0;
+
+  return `You are an expert electronics engineer verifying a circuit schematic image.
+
+PROJECT: "${projectName || "Circuit"}"
+${topology ? `EXPECTED TOPOLOGY: ${topology}` : ""}
+
+${hasStructure ? `EXPECTED COMPONENTS (${componentList.length} total):
+${componentList.map((component, index) => `  ${index + 1}. ${component}`).join("\n")}
+
+EXPECTED CONNECTIONS (${connectionList.length} total):
+${connectionList.map((connection, index) => `  ${index + 1}. ${connection}`).join("\n")}` : `No structured BOM or netlist was provided. Focus on the visible circuit quality, symbol usage, labeling, routing, power rails, title block, and floating pins.`}
+
+CHECKS:
+- Confirm each listed component is present when component expectations are provided
+- Confirm listed connections only when connection expectations are provided
+- Verify correct symbol usage, readable labels, and sensible placement
+- Verify Manhattan routing, labeled power rails, title block, signal flow, and no obvious floating pins
+- Keep notes concise and engineering-focused
+
+You MUST respond using the verify_circuit tool.`;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { image_url, expected_components, expected_connections, topology, projectName } = await req.json();
+    const rawBody = await req.text();
+    if (!rawBody) throw new Error("Empty request body");
+
+    if (rawBody.length > MAX_IMAGE_URL_LENGTH + 150000) {
+      return new Response(JSON.stringify({ error: "Verification image is too large. Please regenerate and try again." }), {
+        status: 413,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const parsedBody = JSON.parse(rawBody);
+    const image_url = typeof parsedBody.image_url === "string" ? parsedBody.image_url : "";
+    const expected_components = Array.isArray(parsedBody.expected_components) ? parsedBody.expected_components : [];
+    const expected_connections = Array.isArray(parsedBody.expected_connections) ? parsedBody.expected_connections : [];
+    const topology = typeof parsedBody.topology === "string" ? parsedBody.topology : "";
+    const projectName = typeof parsedBody.projectName === "string" ? parsedBody.projectName : "Circuit";
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
     if (!image_url) throw new Error("No image URL provided for verification");
+    if (image_url.length > MAX_IMAGE_URL_LENGTH) {
+      return new Response(JSON.stringify({ error: "Verification image is too large. Please regenerate and try again." }), {
+        status: 413,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     // Build expected components list for verification
-    const componentList = (expected_components || []).map((c: any) => {
-      let desc = c.reference || c.name || c.type || "Unknown";
-      if (c.value) desc += ` (${c.value})`;
-      if (c.package) desc += ` [${c.package}]`;
-      return desc;
-    });
+    const componentList = expected_components.slice(0, MAX_COMPONENTS).map(summarizeComponent).filter(Boolean);
 
     // Build expected connections list
-    const connectionList = (expected_connections || []).map((c: any) => {
-      let desc = `${c.from} → ${c.to}`;
-      if (c.net_name) desc += ` [net: ${c.net_name}]`;
-      if (c.type) desc += ` (${c.type})`;
-      return desc;
+    const connectionList = expected_connections.slice(0, MAX_CONNECTIONS).map(summarizeConnection).filter(Boolean);
+
+    const verificationPrompt = buildVerificationPrompt({
+      projectName,
+      topology,
+      componentList,
+      connectionList,
     });
-
-    const verificationPrompt = `You are an expert electronics engineer performing a RIGOROUS QUALITY AUDIT of a circuit schematic image.
-
-TASK: Analyze the provided circuit schematic image and verify it against the expected design specification below. Check EVERY component and EVERY connection.
-
-PROJECT: "${projectName || "Circuit"}"
-${topology ? `EXPECTED TOPOLOGY: ${topology}` : ""}
-
-EXPECTED COMPONENTS (${componentList.length} total):
-${componentList.map((c: string, i: number) => `  ${i + 1}. ${c}`).join("\n")}
-
-EXPECTED CONNECTIONS (${connectionList.length} total):
-${connectionList.map((c: string, i: number) => `  ${i + 1}. ${c}`).join("\n")}
-
-VERIFICATION INSTRUCTIONS:
-For each expected component, check:
-1. Is it present in the schematic image?
-2. Is the correct IEEE/IEC symbol used? (resistor=zigzag, capacitor=parallel plates, etc.)
-3. Is it labeled correctly with reference designator AND value?
-4. Is it positioned logically (inputs left, outputs right, power top, ground bottom)?
-
-For each expected connection, check:
-1. Is there a visible wire between the two nodes?
-2. Are junction dots present at T-connections?
-3. Are crossovers without connection drawn correctly (no dot)?
-4. Is the signal flow direction correct?
-
-Also verify:
-- Manhattan routing (right-angle wires only, no diagonal)
-- Power rails labeled (VCC/VDD top, GND bottom)
-- Title block present
-- Overall professional quality and readability
-- No floating/unconnected pins
-- No missing ground connections
-
-You MUST respond using the verify_circuit tool with your complete findings.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -75,7 +115,8 @@ You MUST respond using the verify_circuit tool with your complete findings.`;
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-pro",
+        model: "google/gemini-3-flash-preview",
+        temperature: 0.1,
         messages: [
           {
             role: "user",
