@@ -58,6 +58,84 @@ type VerificationResult = {
 
 type UpgradeStep = "idle" | "generating" | "verifying" | "upgrading" | "done";
 
+const MAX_AUTO_UPGRADE_ITERATIONS = 2;
+const MAX_VERIFY_COMPONENTS = 16;
+const MAX_VERIFY_CONNECTIONS = 20;
+const MAX_VERIFY_IMAGE_DIMENSION = 1280;
+const VERIFY_RETRY_DELAYS_MS = [12000, 20000];
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const hasItems = (value: unknown): value is any[] => Array.isArray(value) && value.length > 0;
+
+const pickExpectedComponents = (analysis: Record<string, any> | null) => {
+  if (!analysis) return [];
+
+  const source = hasItems(analysis.components)
+    ? analysis.components
+    : hasItems(analysis.key_components)
+      ? analysis.key_components
+      : [];
+
+  return source.slice(0, MAX_VERIFY_COMPONENTS).map((component: any) => {
+    if (typeof component === "string") return { name: component };
+
+    return {
+      reference: component.reference,
+      name: component.name,
+      type: component.type,
+      value: component.value,
+      package: component.package,
+    };
+  });
+};
+
+const pickExpectedConnections = (analysis: Record<string, any> | null) => {
+  if (!analysis || !hasItems(analysis.connections)) return [];
+
+  return analysis.connections.slice(0, MAX_VERIFY_CONNECTIONS).map((connection: any) => ({
+    from: connection.from,
+    to: connection.to,
+    net_name: connection.net_name,
+    type: connection.type,
+  }));
+};
+
+const normalizeImageForVerification = (imageUrl: string) =>
+  new Promise<string>((resolve) => {
+    if (typeof window === "undefined" || !imageUrl.startsWith("data:image/")) {
+      resolve(imageUrl);
+      return;
+    }
+
+    const image = new Image();
+
+    image.onload = () => {
+      const largestDimension = Math.max(image.width, image.height);
+      const scale = largestDimension > MAX_VERIFY_IMAGE_DIMENSION ? MAX_VERIFY_IMAGE_DIMENSION / largestDimension : 1;
+      const width = Math.max(1, Math.round(image.width * scale));
+      const height = Math.max(1, Math.round(image.height * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+
+      const context = canvas.getContext("2d");
+      if (!context) {
+        resolve(imageUrl);
+        return;
+      }
+
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/jpeg", 0.82));
+    };
+
+    image.onerror = () => resolve(imageUrl);
+    image.src = imageUrl;
+  });
+
 export default function RenderedCircuit({ analysis, projectName, onImageGenerated, onVerificationComplete }: Props) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -66,7 +144,7 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
   const [verification, setVerification] = useState<VerificationResult | null>(null);
   const [upgradeStep, setUpgradeStep] = useState<UpgradeStep>("idle");
   const [upgradeIteration, setUpgradeIteration] = useState(0);
-  const [maxIterations] = useState(3);
+  const maxIterations = MAX_AUTO_UPGRADE_ITERATIONS;
 
   const getTopologyName = useCallback(() => {
     if (!analysis) return "";
@@ -110,38 +188,53 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
     return { image_url: data.image_url, description: data.description || "" };
   };
 
-  const callVerify = async (imgUrl: string, retries = 4): Promise<VerificationResult> => {
-    for (let attempt = 1; attempt <= retries; attempt++) {
-      // Progressive delay: 8s initial, then 10s, 15s, 20s between retries
-      const delayMs = attempt === 1 ? 8000 : 5000 * (attempt + 1);
-      toast.info(`Verifying schematic${attempt > 1 ? ` (retry ${attempt}/${retries})` : ""}... please wait ${Math.round(delayMs / 1000)}s`);
-      await new Promise(r => setTimeout(r, delayMs));
+  const callVerify = async (imgUrl: string, retries = VERIFY_RETRY_DELAYS_MS.length + 1): Promise<VerificationResult> => {
+    const optimizedImageUrl = await normalizeImageForVerification(imgUrl);
+    const payload = {
+      image_url: optimizedImageUrl,
+      expected_components: pickExpectedComponents(analysis),
+      expected_connections: pickExpectedConnections(analysis),
+      topology: getTopologyName(),
+      projectName,
+    };
 
-      const { data, error } = await supabase.functions.invoke("verify-circuit-image", {
-        body: {
-          image_url: imgUrl,
-          expected_components: analysis?.components || analysis?.key_components || [],
-          expected_connections: analysis?.connections || [],
-          topology: getTopologyName(),
-          projectName,
-        },
-      });
-
-      // Handle supabase invoke errors (non-2xx status codes)
-      if (error) {
-        const errMsg = error.message || "";
-        const isRateLimit = errMsg.includes("non-2xx") || errMsg.includes("429") || errMsg.includes("Rate limited");
-        if (isRateLimit && attempt < retries) continue;
-        throw error;
+    for (let attempt = 0; attempt < retries; attempt++) {
+      if (attempt > 0) {
+        const delayMs = VERIFY_RETRY_DELAYS_MS[Math.min(attempt - 1, VERIFY_RETRY_DELAYS_MS.length - 1)];
+        toast.info(`Verification hit a temporary limit. Retrying in ${Math.round(delayMs / 1000)}s...`);
+        await sleep(delayMs);
       }
-      // Handle application-level errors in response body
+
+      const { data, error } = await supabase.functions.invoke("verify-circuit-image", { body: payload });
+
+      const invokeError = error as { message?: string; context?: string } | null;
+      const diagnosticText = [invokeError?.message, invokeError?.context, data?.error]
+        .filter((value): value is string => typeof value === "string" && value.length > 0)
+        .join(" ");
+
+      const isRateLimit = /429|rate limited/i.test(diagnosticText);
+      const isWorkerLimit = /546|worker_limit|compute resources/i.test(diagnosticText);
+
+      if ((isRateLimit || isWorkerLimit) && attempt < retries - 1) {
+        continue;
+      }
+
+      if (error) {
+        throw new Error(
+          isWorkerLimit
+            ? "Verification exceeded compute limits after retrying. Please try again in a moment."
+            : diagnosticText || "Failed to verify circuit image",
+        );
+      }
+
       if (data?.error) {
-        if (data.error.includes("Rate limited") && attempt < retries) continue;
         throw new Error(data.error);
       }
+
       return data as VerificationResult;
     }
-    throw new Error("Rate limited after multiple retries. Please try again later.");
+
+    throw new Error("Verification could not complete after retrying. Please try again in a moment.");
   };
 
   const extractCorrections = (result: VerificationResult): string[] => {
