@@ -110,19 +110,41 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
     return { image_url: data.image_url, description: data.description || "" };
   };
 
-  const callVerify = async (imgUrl: string) => {
-    const { data, error } = await supabase.functions.invoke("verify-circuit-image", {
-      body: {
-        image_url: imgUrl,
-        expected_components: analysis?.components || analysis?.key_components || [],
-        expected_connections: analysis?.connections || [],
-        topology: getTopologyName(),
-        projectName,
-      },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
-    return data as VerificationResult;
+  const callVerify = async (imgUrl: string, retries = 3): Promise<VerificationResult> => {
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      // Add delay before calling to avoid back-to-back AI gateway hits
+      if (attempt === 1) await new Promise(r => setTimeout(r, 3000));
+      else await new Promise(r => setTimeout(r, 5000 * attempt));
+
+      const { data, error } = await supabase.functions.invoke("verify-circuit-image", {
+        body: {
+          image_url: imgUrl,
+          expected_components: analysis?.components || analysis?.key_components || [],
+          expected_connections: analysis?.connections || [],
+          topology: getTopologyName(),
+          projectName,
+        },
+      });
+
+      if (error) {
+        // Check for rate limit (429)
+        const isRateLimit = error.message?.includes("non-2xx") || error.message?.includes("429");
+        if (isRateLimit && attempt < retries) {
+          toast.info(`Rate limited, retrying in ${5 * (attempt + 1)}s... (attempt ${attempt}/${retries})`);
+          continue;
+        }
+        throw error;
+      }
+      if (data?.error) {
+        if (data.error.includes("Rate limited") && attempt < retries) {
+          toast.info(`Rate limited, retrying in ${5 * (attempt + 1)}s... (attempt ${attempt}/${retries})`);
+          continue;
+        }
+        throw new Error(data.error);
+      }
+      return data as VerificationResult;
+    }
+    throw new Error("Rate limited after multiple retries. Please try again later.");
   };
 
   const extractCorrections = (result: VerificationResult): string[] => {

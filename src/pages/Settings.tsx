@@ -51,7 +51,7 @@ export default function Settings() {
   }, [user]);
 
   const fetchProfile = async () => {
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any)
       .from("profiles")
       .select("display_name, avatar_url, bio, theme, email_notifications, push_notifications, weekly_digest")
       .eq("id", user!.id)
@@ -59,7 +59,6 @@ export default function Settings() {
 
     if (error) {
       console.error(error);
-      // Profile might not exist for existing users — upsert on save
     }
 
     if (data) {
@@ -74,7 +73,7 @@ export default function Settings() {
     if (!user) return;
     setSaving(true);
 
-    const { error } = await supabase
+    const { error } = await (supabase as any)
       .from("profiles")
       .upsert({
         id: user.id,
