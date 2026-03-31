@@ -203,18 +203,20 @@ export default function RenderedCircuit({ analysis, projectName, onImageGenerate
         ? (invokeError as Record<string, unknown>)
         : null;
       const context = errorRecord?.context;
-      const isResponseLike = !!context
+      const responseContext = context
         && typeof context === "object"
         && "status" in context
-        && typeof (context as { text?: unknown }).text === "function";
+        && typeof (context as Record<string, unknown>).text === "function"
+          ? (context as unknown as { status?: number; text: () => Promise<string> })
+          : null;
 
       let status: number | null = null;
       let bodyText = "";
 
-      if (isResponseLike) {
-        status = Number((context as { status: unknown }).status) || null;
+      if (responseContext) {
+        status = Number(responseContext.status) || null;
         try {
-          bodyText = await (context as { text: () => Promise<string> }).text();
+          bodyText = await responseContext.text();
         } catch {
           bodyText = "";
         }
